@@ -1,0 +1,3365 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LZ77 Visual & Bit-Precision Lab</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-chtml.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+:root {
+  --bg: #0d0f14;
+  --surface: #13161e;
+  --surface2: #1a1e2a;
+  --border: #252a38;
+  --border2: #2e3448;
+  --accent: #00e5a0;
+  --accent2: #0091ff;
+  --accent3: #ff6b35;
+  --yellow: #ffd166;
+  --red: #ff4757;
+  --text: #e8ecf5;
+  --text2: #8892aa;
+  --text3: #535e7a;
+  --sb-bg: rgba(0,229,160,0.06);
+  --sb-border: rgba(0,229,160,0.25);
+  --lb-bg: rgba(0,145,255,0.06);
+  --lb-border: rgba(0,145,255,0.25);
+  --done-bg: rgba(83,94,122,0.15);
+  --match-yellow: #ffd166;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grid background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.3;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container {
+  position: relative;
+  z-index: 1;
+  max-width: 1400px;
+  margin: 0 0 0 8px;
+  padding: 18px 16px;
+}
+
+/* HEADER */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-icon {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+
+.logo-text {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+}
+
+.logo-sub {
+  font-size: 11px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  margin-top: 2px;
+}
+
+.mode-switcher {
+  display: flex;
+  gap: 4px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+}
+
+.mode-btn {
+  padding: 6px 16px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text2);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.mode-btn.active {
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--border2);
+}
+
+/* INPUT PANEL */
+.input-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: 1fr 130px 130px auto auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 11px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+input[type="text"], input[type="number"] {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  padding: 10px 14px;
+  outline: none;
+  transition: border-color 0.2s;
+  width: 100%;
+}
+
+input[type="text"]:focus, input[type="number"]:focus {
+  border-color: var(--accent);
+}
+
+input[type="number"] { width: 100%; }
+
+.btn-start {
+  background: linear-gradient(135deg, var(--accent), #00c77a);
+  color: #0d0f14;
+  border: none;
+  border-radius: 8px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 10px 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.btn-start:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,229,160,0.3); }
+
+/* MAIN LAYOUT */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 290px 270px;
+  gap: 14px;
+  align-items: start;
+}
+
+/* VISUALIZATION PANEL */
+.viz-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.panel-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text2);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-title::before {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 14px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+/* TAPE */
+.tape-wrapper {
+  padding: 8px 0 12px;
+  position: relative;
+}
+
+.tape {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 0 2px;
+}
+
+.tape-row {
+  display: flex;
+  gap: 2px;
+  position: relative;
+  flex-wrap: nowrap;
+}
+
+.tape-row-indices {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.tape-row-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.cell {
+  width: 36px;
+  height: 40px;
+  border-radius: 6px;
+  border: 1.5px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 14px;
+  position: relative;
+  transition: background 0.25s, border-color 0.25s, color 0.25s;
+  flex-shrink: 0;
+  flex-grow: 0;
+}
+
+.cell-idx {
+  width: 36px;
+  text-align: center;
+  font-size: 8px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1;
+  padding-top: 2px;
+  flex-shrink: 0;
+  flex-grow: 0;
+}
+
+/* pointer per-row: absolutely positioned inside .tape-row */
+.row-pointer {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 40px;
+  background: var(--red);
+  border-radius: 2px;
+  box-shadow: 0 0 10px rgba(255,71,87,0.6);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.row-pointer::before {
+  content: '▼';
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--red);
+  font-size: 9px;
+}
+
+.cell.done {
+  background: var(--done-bg);
+  color: var(--text3);
+  border-color: transparent;
+}
+
+.cell.sb {
+  background: var(--sb-bg);
+  color: var(--accent);
+  border-color: var(--sb-border);
+}
+
+.cell.lb {
+  background: var(--lb-bg);
+  color: var(--accent2);
+  border-color: var(--lb-border);
+}
+
+.cell.future {
+  background: transparent;
+  color: var(--text3);
+  border-color: var(--border);
+  opacity: 0.5;
+}
+
+.cell.match-src {
+  background: rgba(255,209,102,0.12);
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+.cell.match-tgt {
+  background: rgba(255,209,102,0.18);
+  border-color: var(--yellow);
+  color: var(--yellow);
+  animation: pulse-cell 0.6s ease infinite alternate;
+}
+
+@keyframes pulse-cell {
+  from { box-shadow: 0 0 0 0 rgba(255,209,102,0.3); }
+  to { box-shadow: 0 0 0 4px rgba(255,209,102,0.0); }
+}
+
+/* Wavy underline via pseudo element */
+.cell.match-src::after, .cell.match-tgt::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='3'%3E%3Cpath d='M0 2 Q2 0 4 2 Q6 4 8 2' stroke='%23ffd166' stroke-width='1.2' fill='none'/%3E%3C/svg%3E") repeat-x left center;
+}
+
+/* Legend */
+.legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+
+.leg-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text2);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.leg-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1.5px solid transparent;
+}
+
+/* CONTROLS */
+.controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  align-items: center;
+}
+
+.btn-prev {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--accent2);
+  border-radius: 8px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 11px 18px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-prev:hover:not(:disabled) { border-color: var(--accent2); transform: translateY(-1px); }
+.btn-prev:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+.btn-step {
+  background: linear-gradient(135deg, var(--accent2), #0070cc);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 11px 24px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-step:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,145,255,0.3); }
+.btn-step:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+.btn-reset {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text2);
+  border-radius: 8px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  padding: 11px 18px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-reset:hover { border-color: var(--red); color: var(--red); }
+
+.step-counter {
+  margin-left: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+/* TRIPLES TABLE */
+.triples-panel {
+  margin-top: 20px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.triples-header {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr 1fr 1fr;
+  gap: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 14px;
+}
+
+.triples-header span {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.triples-body {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.triple-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr 1fr 1fr;
+  gap: 0;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  animation: fadeIn 0.3s ease;
+  align-items: center;
+}
+
+.triple-row:last-child { border-bottom: none; }
+.triple-row.latest { background: rgba(0,229,160,0.05); }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.triple-row span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.triple-row .step-n { color: var(--text3); font-size: 11px; }
+.triple-row .val-o { color: var(--accent3); }
+.triple-row .val-l { color: var(--yellow); }
+.triple-row .val-c { color: var(--accent); }
+.triple-row .val-b { color: var(--text2); font-size: 11px; }
+
+/* RIGHT PANEL */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* INFO BOX */
+.info-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  flex-shrink: 0;
+}
+
+/* Current step box gets a subtle grey highlight */
+#currentBox {
+  background: #1c2030;
+  border-color: #3a4058;
+  box-shadow: inset 0 0 0 1px rgba(180,190,220,0.06), 0 2px 12px rgba(0,0,0,0.25);
+}
+
+#currentBox .panel-title::before {
+  background: #7a84a0;
+}
+
+#currentBox .panel-title {
+  color: #a0aabf;
+}
+
+.info-step-label {
+  font-size: 10px;
+  color: var(--accent);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.info-content {
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.7;
+  min-height: 80px;
+}
+
+.info-content strong { color: var(--text); font-weight: 500; }
+.info-content .highlight { color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+.info-content .highlight2 { color: var(--accent2); font-family: 'JetBrains Mono', monospace; }
+.info-content .highlight3 { color: var(--yellow); font-family: 'JetBrains Mono', monospace; }
+
+.info-triple {
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: var(--surface2);
+  border-radius: 8px;
+  border-left: 3px solid var(--accent);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.info-triple .t-o { color: var(--accent3); }
+.info-triple .t-l { color: var(--yellow); }
+.info-triple .t-c { color: var(--accent); }
+
+/* BIT BUDGET */
+.bit-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.formula-display {
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+  text-align: center;
+  font-size: 13px;
+  overflow-x: auto;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.stat-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.stat-label {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.stat-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--accent);
+}
+
+.stat-card.danger .stat-value { color: var(--red); }
+.stat-card.warn .stat-value { color: var(--yellow); }
+.stat-card.info .stat-value { color: var(--accent2); }
+
+.stat-sub {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.bits-per-triple {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: var(--surface2);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text2);
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.8;
+}
+
+.bits-per-triple .bval { color: var(--accent2); font-weight: 700; }
+
+/* PREV BOX */
+.prev-box {
+  border-color: var(--border);
+  opacity: 0.82;
+  position: relative;
+  overflow: hidden;
+}
+
+.prev-box::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 8px,
+    rgba(255,255,255,0.013) 8px,
+    rgba(255,255,255,0.013) 16px
+  );
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.prev-title::before {
+  background: var(--text3) !important;
+}
+
+.prev-title {
+  color: var(--text3) !important;
+}
+
+.prev-triple {
+  border-left-color: var(--text3) !important;
+  background: var(--bg) !important;
+}
+
+@keyframes slideInDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 0.82; transform: translateY(0); }
+}
+
+.prev-box.visible {
+  animation: slideInDown 0.3s ease forwards;
+}
+
+/* NO-OVERLAP BOX */
+.noovlp-box {
+  background: #14111e;
+  border: 1px solid #3a2a5a;
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.noovlp-title::before {
+  background: #a066ff !important;
+}
+
+.noovlp-title {
+  color: #a066ff !important;
+}
+
+.noovlp-info {
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.65;
+  min-height: 48px;
+}
+
+.noovlp-info strong { color: var(--text); }
+.noovlp-info .hi  { color: #a066ff; font-family: var(--font-mono, 'JetBrains Mono', monospace); }
+.noovlp-info .hi2 { color: #ff6b9d; font-family: var(--font-mono, 'JetBrains Mono', monospace); }
+.noovlp-info .same { color: var(--accent); font-family: var(--font-mono, 'JetBrains Mono', monospace); }
+
+.noovlp-triple-val {
+  margin-top: 8px;
+  padding: 7px 12px;
+  background: rgba(160,102,255,0.08);
+  border-left: 3px solid #a066ff;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.noovlp-diff {
+  margin-top: 6px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text3);
+  line-height: 1.6;
+}
+
+.noovlp-diff .better { color: var(--accent); }
+.noovlp-diff .worse  { color: var(--red); }
+.noovlp-diff .equal  { color: var(--text3); }
+
+.noovlp-table {
+  background: var(--surface2);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.noovlp-header {
+  display: grid;
+  grid-template-columns: 24px 1fr 1fr 1fr 1fr;
+  padding: 6px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.noovlp-header span {
+  font-size: 9px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.noovlp-body {
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.noovlp-row {
+  display: grid;
+  grid-template-columns: 24px 1fr 1fr 1fr 1fr;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  animation: fadeIn 0.3s ease;
+}
+
+.noovlp-row:last-child { border-bottom: none; }
+.noovlp-row.latest { background: rgba(160,102,255,0.06); }
+.noovlp-row .n  { color: var(--text3); }
+.noovlp-row .o  { color: var(--accent3); }
+.noovlp-row .l  { color: var(--yellow); }
+.noovlp-row .c  { color: #a066ff; }
+.noovlp-row .b  { color: var(--text2); }
+
+/* highlight row when differs from with-overlap version */
+.noovlp-row.differs { background: rgba(255,107,157,0.07); }
+.noovlp-row.differs .l { color: #ff6b9d; }
+
+.noovlp-stats {
+  margin-top: 8px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text3);
+  line-height: 1.8;
+}
+
+.noovlp-stats .v { color: #a066ff; font-weight: 700; }
+.noovlp-stats .vb { color: var(--accent); }
+.noovlp-stats .vw { color: var(--red); }
+
+/* EOF badge */
+.eof-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255,71,87,0.12);
+  border: 1px solid rgba(255,71,87,0.4);
+  border-radius: 8px;
+  padding: 8px 14px;
+  color: var(--red);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  margin-top: 10px;
+  font-weight: 700;
+  animation: eof-pulse 1s ease infinite alternate;
+}
+
+@keyframes eof-pulse {
+  from { box-shadow: 0 0 0 0 rgba(255,71,87,0.3); }
+  to { box-shadow: 0 0 12px 2px rgba(255,71,87,0.1); }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--surface2); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .main-grid { grid-template-columns: 1fr 280px; }
+  .main-grid > div:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .main-grid { grid-template-columns: 1fr; }
+  .input-row { grid-template-columns: 1fr 1fr; }
+  .input-row .btn-start { grid-column: 1 / -1; }
+}
+
+/* HELP SECTION */
+.help-section {
+  margin-top: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.help-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: var(--surface);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.2s;
+}
+
+.help-toggle:hover { background: var(--surface2); }
+
+.help-toggle-icon {
+  font-size: 10px;
+  color: var(--accent);
+  transition: transform 0.25s;
+  display: inline-block;
+  width: 14px;
+}
+
+.help-toggle-icon.open { transform: rotate(90deg); }
+
+.help-toggle-hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.help-body {
+  padding: 20px 18px;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  animation: fadeIn 0.25s ease;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+}
+
+.help-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.help-card-purple {
+  background: #140e20;
+  border-color: #3a2a5a;
+}
+
+.help-card-dark {
+  background: #0f1319;
+  border-color: var(--border2);
+}
+
+.help-card-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.help-step {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.65;
+}
+
+.help-step strong { color: var(--text); font-weight: 500; }
+
+.help-step-num {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 50%;
+  background: rgba(0,229,160,0.12);
+  border: 1px solid rgba(0,229,160,0.3);
+  color: var(--accent);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.help-example {
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+
+.help-example-label {
+  font-size: 11px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  margin-bottom: 6px;
+}
+
+.help-example-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text2);
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.6;
+}
+
+.help-rule {
+  display: flex;
+  gap: 10px;
+  background: rgba(160,102,255,0.07);
+  border: 1px solid rgba(160,102,255,0.2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.7;
+}
+
+.help-rule-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+.help-formula {
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+  font-size: 13px;
+  overflow-x: auto;
+  margin: 10px 0;
+}
+
+.help-table { margin-top: 12px; }
+
+.help-table-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.8fr;
+  gap: 4px;
+  padding: 5px 8px;
+  font-size: 11px;
+  color: var(--text2);
+  font-family: 'JetBrains Mono', monospace;
+  border-bottom: 1px solid var(--border);
+}
+
+.help-table-row:last-child { border-bottom: none; }
+.help-table-row.header { color: var(--text3); font-size: 10px; letter-spacing: 0.5px; }
+
+/* highlight helpers */
+.hl-red    { color: var(--red);    font-weight: 500; }
+.hl-green  { color: var(--accent); font-weight: 500; }
+.hl-blue   { color: var(--accent2); font-weight: 500; }
+.hl-orange { color: var(--accent3); font-weight: 500; font-family: 'JetBrains Mono', monospace; }
+.hl-yellow { color: var(--yellow);  font-weight: 500; font-family: 'JetBrains Mono', monospace; }
+.hl-mono   { font-family: 'JetBrains Mono', monospace; color: var(--text); }
+
+.help-card p {
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.65;
+  margin-bottom: 8px;
+}
+
+/* DECODER SECTION */
+.dec-section {
+  margin-top: 16px;
+  border: 1px solid #1a3a2a;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0a0f0c;
+}
+
+.dec-outer-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: #0f1a13;
+  border-bottom: 1px solid #1a3a2a;
+}
+
+.dec-outer-header .panel-title::before {
+  background: var(--accent);
+}
+
+.dec-body-always {
+  padding: 20px 18px;
+}
+
+.dec-grid {
+  display: grid;
+  grid-template-columns: 280px 1fr 280px;
+  gap: 16px;
+  align-items: start;
+}
+
+.dec-card {
+  background: #0f1a13;
+  border: 1px solid #1e3a28;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.dec-card-info {
+  background: #1c2030;
+  border-color: #3a4058;
+}
+
+.dec-card-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--accent);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #1e3a28;
+}
+
+.dec-triples-hint {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+/* Triple rows in decoder list */
+.dec-triple-item {
+  display: grid;
+  grid-template-columns: 24px 1fr 1fr 1fr;
+  gap: 4px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  margin-bottom: 3px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  border: 1px solid transparent;
+  cursor: default;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.dec-triple-item .dn  { color: var(--text3); font-size: 10px; }
+.dec-triple-item .do  { color: var(--accent3); }
+.dec-triple-item .dl  { color: var(--yellow); }
+.dec-triple-item .dc  { color: var(--accent); }
+
+.dec-triple-item.pending  { background: rgba(255,255,255,0.02); border-color: transparent; }
+.dec-triple-item.active   { background: rgba(0,229,160,0.10); border-color: rgba(0,229,160,0.35); }
+.dec-triple-item.done-dec { background: rgba(83,94,122,0.12); border-color: transparent; opacity: 0.6; }
+
+.dec-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Output tape */
+.dec-output-tape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 52px;
+  padding: 8px;
+  background: #0a120d;
+  border-radius: 8px;
+  border: 1px solid #1e3a28;
+  margin-bottom: 12px;
+}
+
+.dec-cell {
+  width: 34px;
+  height: 38px;
+  border-radius: 6px;
+  border: 1.5px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 13px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dec-cell .dec-idx {
+  font-size: 7px;
+  color: var(--text3);
+  font-weight: 400;
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.dec-cell.old-sym {
+  background: rgba(83,94,122,0.15);
+  color: var(--text2);
+  border-color: transparent;
+}
+
+.dec-cell.ref-sym {
+  background: rgba(0,229,160,0.10);
+  color: var(--accent);
+  border-color: rgba(0,229,160,0.3);
+  animation: decPop 0.3s ease;
+}
+
+.dec-cell.lit-sym {
+  background: rgba(0,145,255,0.10);
+  color: var(--accent2);
+  border-color: rgba(0,145,255,0.3);
+  animation: decPop 0.3s ease;
+}
+
+.dec-cell.src-ref {
+  background: rgba(255,209,102,0.12);
+  color: var(--yellow);
+  border-color: rgba(255,209,102,0.4);
+}
+
+@keyframes decPop {
+  from { transform: scale(0.7); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+
+/* Window viz */
+.dec-window-viz {
+  margin-top: 18px;
+}
+
+.dec-window-label {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.dec-window-cells {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+/* Step info */
+.dec-step-label {
+  font-size: 10px;
+  color: var(--accent);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.dec-step-content {
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.75;
+  min-height: 90px;
+}
+
+.dec-step-content strong { color: var(--text); font-weight: 500; }
+.dec-step-content .dhl-o { color: var(--accent3); font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+.dec-step-content .dhl-l { color: var(--yellow);  font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+.dec-step-content .dhl-c { color: var(--accent);  font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+.dec-step-content .dhl-s { color: #a066ff;         font-family: 'JetBrains Mono', monospace; }
+
+.dec-result-val {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: rgba(0,229,160,0.07);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* ENTROPY BOX */
+.entropy-box {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.entropy-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.entropy-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.entropy-item {
+  flex: 1;
+  background: var(--surface);
+  border-radius: 7px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+}
+
+.entropy-label {
+  font-size: 9px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.entropy-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--accent);
+}
+
+#entropyComp .entropy-val,
+.entropy-item:last-child .entropy-val { color: #a066ff; }
+
+.entropy-sub {
+  font-size: 9px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  margin-top: 2px;
+}
+
+.entropy-arrow {
+  color: var(--text3);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.entropy-note {
+  font-size: 11px;
+  color: var(--text2);
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.6;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  background: rgba(160,102,255,0.06);
+  border-radius: 6px;
+  border-left: 2px solid #a066ff;
+}
+
+.entropy-bar-wrap { margin-top: 6px; }
+
+.entropy-bar-label {
+  font-size: 9px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.entropy-bar-track {
+  background: var(--surface);
+  border-radius: 4px;
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.entropy-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+.entropy-bar-fill.entropy-bar-comp { background: #a066ff; }
+
+.entropy-bar-labels {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 9px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text3);
+  flex-wrap: wrap;
+}
+
+/* BREAK-EVEN */
+.btn-breakeven {
+  background: var(--surface2);
+  border: 1px solid var(--yellow);
+  color: var(--yellow);
+  border-radius: 8px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.btn-breakeven:hover { background: rgba(255,209,102,0.1); transform: translateY(-1px); }
+
+.be-panel {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+
+.be-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+}
+
+.be-close {
+  background: none;
+  border: none;
+  color: var(--text3);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: color 0.2s;
+}
+.be-close:hover { color: var(--red); }
+
+.be-body {
+  padding: 16px 18px;
+}
+
+.be-summary {
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.7;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: var(--surface2);
+  border-radius: 8px;
+  border-left: 3px solid var(--yellow);
+}
+.be-summary strong { color: var(--text); }
+.be-summary .be-hl-y { color: var(--yellow); font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+.be-summary .be-hl-g { color: var(--accent); font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+.be-summary .be-hl-r { color: var(--red);    font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+
+.be-grid-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.be-axis-label-y {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 10px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  padding: 4px 0;
+  white-space: nowrap;
+}
+
+.be-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.be-axis-label-x {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+#beGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.be-row {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.be-row-label {
+  font-size: 9px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  width: 28px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.be-col-labels {
+  display: flex;
+  gap: 2px;
+  margin-left: 30px;
+  margin-bottom: 2px;
+}
+
+.be-col-label {
+  font-size: 9px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  width: 38px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.be-cell {
+  width: 38px;
+  height: 32px;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: default;
+  flex-shrink: 0;
+  border: 1.5px solid transparent;
+  transition: transform 0.15s;
+  position: relative;
+}
+
+.be-cell:hover { transform: scale(1.15); z-index: 10; }
+
+.be-cell .be-pct {
+  font-size: 8px;
+  font-weight: 400;
+  opacity: 0.85;
+  line-height: 1;
+}
+
+.be-cell.neg  { background: rgba(255,71,87,0.18);  color: #ff8a94; border-color: rgba(255,71,87,0.3); }
+.be-cell.zero { background: rgba(255,209,102,0.18); color: var(--yellow); border-color: rgba(255,209,102,0.4); }
+.be-cell.pos  { background: rgba(0,229,160,0.12);  color: var(--accent); border-color: rgba(0,229,160,0.25); }
+.be-cell.curr { border-color: var(--accent2) !important; box-shadow: 0 0 0 2px rgba(0,145,255,0.4); }
+.be-cell.best {
+  background: rgba(255,215,0,0.22) !important;
+  color: #ffe066 !important;
+  border-color: #ffd700 !important;
+  box-shadow: 0 0 10px rgba(255,215,0,0.45), 0 0 0 1px rgba(255,215,0,0.3);
+  font-weight: 700;
+  animation: best-pulse 1.6s ease infinite alternate;
+}
+.be-cell.best .be-pct { color: #ffc800; opacity: 1; }
+@keyframes best-pulse {
+  from { box-shadow: 0 0 8px rgba(255,215,0,0.4),  0 0 0 1px rgba(255,215,0,0.25); }
+  to   { box-shadow: 0 0 18px rgba(255,215,0,0.75), 0 0 0 2px rgba(255,215,0,0.5); }
+}
+
+.be-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.be-leg-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text2);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.be-leg-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+/* Error */
+.error-msg {
+  color: var(--red);
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  margin-top: 6px;
+  display: none;
+}
+.error-msg.show { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🔬</div>
+      <div>
+        <div class="logo-text">LZ77 Lab</div>
+        <div class="logo-sub">VISUAL & BIT-PRECISION</div>
+      </div>
+    </div>
+    <div class="mode-switcher">
+      <button class="mode-btn active" id="btnText" onclick="setMode('text')">Tekstualni</button>
+      <button class="mode-btn" id="btnBin" onclick="setMode('binary')">Binarni</button>
+    </div>
+  </header>
+
+  <!-- INPUT -->
+  <div class="input-panel">
+    <div class="input-row">
+      <div class="field-group">
+        <div class="field-label">Ulazni niz</div>
+        <input type="text" id="inputStr" value="abbbadaabbdaadadddbbad" placeholder="Unesi niz...">
+        <div class="error-msg" id="errorMsg">Binarni mod: samo 0 i 1!</div>
+      </div>
+      <div class="field-group">
+        <div class="field-label">SB (d_max)</div>
+        <input type="number" id="sbSize" value="4" min="1" max="64">
+      </div>
+      <div class="field-group">
+        <div class="field-label">LAB (l_max)</div>
+        <input type="number" id="labSize" value="4" min="1" max="64">
+      </div>
+      <button class="btn-start" onclick="initAlgo()">▶ Pokreni</button>
+      <button class="btn-breakeven" onclick="runBreakEven()">⚖ Break-even</button>
+    </div>
+  </div>
+
+  <!-- BREAK-EVEN PANEL -->
+  <div class="be-panel" id="bePanel" style="display:none">
+    <div class="be-header">
+      <span class="panel-title" style="margin:0">⚖ Break-Even analiza — optimalni SB i LAB</span>
+      <button class="be-close" onclick="document.getElementById('bePanel').style.display=\'none\'">✕</button>
+    </div>
+    <div class="be-body">
+      <div class="be-summary" id="beSummary"></div>
+      <div class="be-grid-wrap">
+        <div class="be-axis-label-y">LAB →</div>
+        <div class="be-table-wrap">
+          <div class="be-axis-label-x">SB →</div>
+          <div id="beGrid"></div>
+        </div>
+      </div>
+      <div class="be-legend">
+        <div class="be-leg-item"><div class="be-leg-dot" style="background:rgba(255,71,87,0.7)"></div>Lošije (kompresija povećava)</div>
+        <div class="be-leg-item"><div class="be-leg-dot" style="background:rgba(255,209,102,0.8)"></div>Break-even (≈0%)</div>
+        <div class="be-leg-item"><div class="be-leg-dot" style="background:rgba(0,229,160,0.7)"></div>Kompresija (štedi bite)</div>
+        <div class="be-leg-item"><div class="be-leg-dot" style="background:rgba(0,145,255,0.8)"></div>Trenutni SB/LAB</div>
+        <div class="be-leg-item"><div class="be-leg-dot" style="background:rgba(255,215,0,0.8);box-shadow:0 0 6px rgba(255,215,0,0.6)"></div>Optimum ★</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- LEFT -->
+    <div>
+      <div class="viz-panel">
+        <div class="panel-title">Vizualizacija kliznog prozora</div>
+
+        <div class="tape-wrapper" id="tapeWrapper">
+          <div class="tape" id="tape"></div>
+        </div>
+
+        <div class="legend">
+          <div class="leg-item"><div class="leg-dot" style="background:var(--done-bg);border-color:var(--border)"></div>Obrađeno</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--sb-bg);border-color:var(--sb-border)"></div>Search Buffer</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--lb-bg);border-color:var(--lb-border)"></div>Look-Ahead Buffer</div>
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(255,209,102,0.15);border-color:var(--yellow)"></div>Podudaranje</div>
+        </div>
+
+        <div class="controls">
+          <button class="btn-prev" id="btnPrev" onclick="prevStep()" disabled>⟵ Prethodni</button>
+          <button class="btn-step" id="btnStep" onclick="nextStep()" disabled>⟶ Sljedeći korak</button>
+          <button class="btn-reset" onclick="initAlgo()">↺ Reset</button>
+          <div class="step-counter" id="stepCounter">Korak 0</div>
+        </div>
+
+        <!-- Triples table -->
+        <div class="triples-panel" style="margin-top:20px">
+          <div class="panel-title" style="margin:0;padding:14px 16px 0;">Generirane trojke</div>
+          <div class="triples-header" style="margin-top:10px">
+            <span>#</span><span>Offset (O)</span><span>Duljina (L)</span><span>Znak (C)</span><span>Bitovi</span>
+          </div>
+          <div class="triples-body" id="triplesBody"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: step explanations -->
+    <div class="right-panel">
+
+      <!-- CURRENT STEP BOX -->
+      <div class="info-box" id="currentBox">
+        <div class="panel-title">Trenutni korak</div>
+        <div class="info-step-label" id="infoLabel">Korak —</div>
+        <div class="info-content" id="infoContent">
+          <em style="color:var(--text3)">Unesi niz i klikni "Pokreni" za početak simulacije.</em>
+        </div>
+        <div id="infoTriple" style="display:none">
+          <div class="info-triple" id="tripleDisplay"></div>
+        </div>
+        <div id="eofBadge" style="display:none">
+          <div class="eof-badge">⛔ EOF — Kompresija završena!</div>
+        </div>
+      </div>
+
+      <!-- PREVIOUS STEP BOX -->
+      <div class="info-box prev-box" id="prevBox" style="display:none">
+        <div class="panel-title prev-title">Prethodni korak — traženje podudaranja</div>
+        <div class="info-step-label" id="prevLabel" style="color:var(--text3)">—</div>
+        <div class="info-content" id="prevContent" style="color:var(--text2)"></div>
+        <div id="prevTriple" style="display:none">
+          <div class="info-triple prev-triple" id="prevTripleDisplay"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- FAR RIGHT: bit budget + no-overlap comparison -->
+    <div>
+      <div class="bit-box">
+        <div class="panel-title">Bit-Budget analiza</div>
+        <div class="formula-display" id="formulaDisplay">
+          <em style="color:var(--text3);font-size:12px">Formula će se prikazati nakon pokretanja...</em>
+        </div>
+        <div class="bits-per-triple" id="bitsBreakdown">
+          <span style="color:var(--text3)">—</span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Original</div>
+            <div class="stat-value" id="statOrig">—</div>
+            <div class="stat-sub" id="statOrigSub">—</div>
+          </div>
+          <div class="stat-card info">
+            <div class="stat-label">Komprimirano</div>
+            <div class="stat-value" id="statComp">—</div>
+            <div class="stat-sub" id="statCompSub">—</div>
+          </div>
+          <div class="stat-card warn" style="grid-column:1/-1">
+            <div class="stat-label">Ušteda / Efikasnost</div>
+            <div class="stat-value" id="statSaving">—</div>
+            <div class="stat-sub" id="statSavingSub">—</div>
+          </div>
+        </div>
+
+        <!-- ENTROPY BOX -->
+        <div class="entropy-box" id="entropyBox" style="margin-top:12px;display:none">
+          <div class="entropy-title">Σ Entropija</div>
+          <div class="entropy-row">
+            <div class="entropy-item">
+              <div class="entropy-label">H(original)</div>
+              <div class="entropy-val" id="entropyOrig">—</div>
+              <div class="entropy-sub" id="entropyOrigSub">—</div>
+            </div>
+            <div class="entropy-arrow">→</div>
+            <div class="entropy-item">
+              <div class="entropy-label">H(trojke)</div>
+              <div class="entropy-val" id="entropyComp">—</div>
+              <div class="entropy-sub" id="entropyCompSub">—</div>
+            </div>
+          </div>
+          <div class="entropy-note" id="entropyNote"></div>
+          <div class="entropy-bar-wrap">
+            <div class="entropy-bar-label">Iskorištenost kanala</div>
+            <div class="entropy-bar-track">
+              <div class="entropy-bar-fill" id="entropyBarOrig" title="Original"></div>
+            </div>
+            <div class="entropy-bar-track" style="margin-top:3px">
+              <div class="entropy-bar-fill entropy-bar-comp" id="entropyBarComp" title="Komprimirano"></div>
+            </div>
+            <div class="entropy-bar-labels">
+              <span style="color:var(--accent)">■ original</span>
+              <span style="color:#a066ff">■ trojke</span>
+              <span style="color:var(--text3)">← 0 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 8 bit/sym →</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NO-OVERLAP COMPARISON BOX -->
+      <div class="noovlp-box" id="noovlpBox" style="margin-top:14px">
+        <div class="panel-title noovlp-title">Korak bez preklapanja</div>
+        <div class="noovlp-info" id="noovlpInfo">
+          <em style="color:var(--text3)">Pokreni algoritam za usporedbu.</em>
+        </div>
+        <div class="noovlp-triple" id="noovlpTriple" style="display:none">
+          <div class="noovlp-triple-val" id="noovlpTripleVal"></div>
+          <div class="noovlp-diff" id="noovlpDiff"></div>
+        </div>
+        <!-- no-overlap triples table -->
+        <div class="noovlp-table" style="margin-top:10px">
+          <div class="noovlp-header">
+            <span>#</span><span>O</span><span>L</span><span>C</span><span>bits</span>
+          </div>
+          <div class="noovlp-body" id="noovlpBody"></div>
+        </div>
+        <div class="noovlp-stats" id="noovlpStats"></div>
+      </div>
+    </div>
+
+  </div><!-- /main-grid -->
+
+  <!-- DECODER SECTION — odmah ispod kodiranja, uvijek vidljivo -->
+  <div class="dec-section" id="decSection" style="margin-top:20px">
+    <div class="dec-outer-header">
+      <span class="panel-title" style="margin:0">Dekodiranje — rekonstrukcija niza iz trojki</span>
+    </div>
+    <div class="dec-body-always">
+      <div class="dec-grid">
+
+        <!-- LEFT: trojke + kontrole -->
+        <div class="dec-left">
+          <div class="dec-card">
+            <div class="dec-card-title">Trojke za dekodiranje</div>
+            <div class="dec-triples-hint" id="decHint">
+              <em style="color:var(--text3)">Završi kodiranje (do EOF) — trojke će se automatski pojaviti ovdje.</em>
+            </div>
+            <div id="decTriplesList"></div>
+            <div class="dec-controls" id="decControls" style="display:none">
+              <button class="btn-prev" id="btnDecPrev" onclick="decPrevStep()" disabled>⟵ Natrag</button>
+              <button class="btn-step" id="btnDecNext" onclick="decNextStep()" disabled>⟶ Dekodiraj korak</button>
+              <button class="btn-reset" onclick="decReset()">↺ Reset</button>
+              <span class="step-counter" id="decStepCounter">Korak 0 / 0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- MIDDLE: vizualizacija dekodiranja -->
+        <div class="dec-middle">
+          <div class="dec-card">
+            <div class="dec-card-title">Izlazni buffer — rekonstruirani niz</div>
+            <div class="dec-output-tape" id="decOutputTape">
+              <em style="color:var(--text3);font-size:12px">Ovdje će se prikazati rekonstruirani simboli...</em>
+            </div>
+            <div class="dec-window-viz" id="decWindowViz" style="display:none">
+              <div class="dec-window-label">Okno povratka (offset):</div>
+              <div class="dec-window-cells" id="decWindowCells"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: objašnjenje koraka -->
+        <div class="dec-right">
+          <div class="dec-card dec-card-info" id="decInfoCard">
+            <div class="dec-card-title">Trenutni korak dekodiranja</div>
+            <div class="dec-step-label" id="decStepLabel">—</div>
+            <div class="dec-step-content" id="decStepContent">
+              <em style="color:var(--text3)">Klikni "Dekodiraj korak" za početak.</em>
+            </div>
+            <div class="dec-result-triple" id="decResultTriple" style="display:none">
+              <div class="dec-result-val" id="decResultVal"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- HELP SECTION -->
+  <div class="help-section" id="helpSection">
+    <div class="help-toggle" onclick="toggleHelp()">
+      <span class="help-toggle-icon" id="helpToggleIcon">▶</span>
+      <span class="panel-title" style="margin:0">Kako radi LZ77? — Objašnjenje algoritma</span>
+      <span class="help-toggle-hint">klikni za razvijanje</span>
+    </div>
+
+    <div class="help-body" id="helpBody" style="display:none">
+
+      <div class="help-grid">
+
+        <!-- STEPS -->
+        <div class="help-card">
+          <div class="help-card-title">🧠 LZ77 logika u 4 koraka</div>
+
+          <p>
+            <strong>Što algoritam uopće radi?</strong> LZ77 prolazi kroz ulazni niz
+            simbol po simbol i za svaku poziciju postavlja jedno pitanje:
+            <em>"Jesam li već vidio ovaj niz negdje u bliskoj prošlosti?"</em>
+            Ako jest — referira se na prošlost umjesto da ponavlja znakove.
+            Ako nije — zapisuje znak direktno. Rezultat su trojke
+            <strong>(</strong><span class="hl-orange">O</span>,
+            <span class="hl-yellow">L</span>,
+            <span class="hl-green">C</span><strong>)</strong>
+            kojima se može <strong>savršeno rekonstruirati</strong> originalni niz
+            — bez ijednog izgubljenog bita.
+          </p>
+
+          <div class="help-step">
+            <div class="help-step-num">1</div>
+            <div>
+              <strong>Gledaj unatrag — Search</strong><br>
+              Iz trenutne pozicije <span class="hl-red">crvene linije</span> pretraži
+              <span class="hl-green">Search Buffer (zelena zona)</span> i pronađi najduži niz simbola
+              koji je identičan početku <span class="hl-blue">Look-ahead Buffera (LAB — plava zona)</span>.
+              <br><br>
+              Ako nekog simbola <span class="hl-green">C</span> nema u <span class="hl-green">SB</span>,
+              potpuno je nebitno koliko se on puta ponavlja u <span class="hl-blue">LAB-u</span>;
+              algoritam ga prvo mora "naučiti" upisom trojke
+              <strong>(</strong><span class="hl-orange">O</span>, <span class="hl-yellow">L</span>, <span class="hl-green">C</span><strong>)</strong>
+              kako bi taj znak uopće ušao u memoriju.
+              <br><br>
+              Kod pretraživanja, algoritam traži isključivo najdulji identičan niz simbola — ako u <span class="hl-green">SB</span> imaš
+              <span class="hl-green">A B B D</span>, a u <span class="hl-blue">LAB-u</span>
+              <span class="hl-blue">A A D A</span>, rezultat je
+              <strong>(</strong><span class="hl-orange">4</span>, <span class="hl-yellow">1</span>, <span class="hl-green">'A'</span><strong>)</strong>
+              jer se nakon prvog slova nizovi odmah razilaze
+              (<span class="hl-green">AB</span> u <span class="hl-green">SB</span> vs <span class="hl-blue">AA</span> u <span class="hl-blue">LAB-u</span>),
+              pa se kopira samo onaj dio koji se savršeno podudara —
+              <span class="hl-yellow">1</span> znak, a sljedeći simbol koji se nije podudarao je
+              <span class="hl-green">'A'</span>.
+              <br><br>
+              Poseban slučaj — podudaranje na <strong>rubu</strong> <span class="hl-green">SB</span>-a:
+              ako je zadnje slovo u <span class="hl-green">SB</span> ono koje se podudara,
+              offset je <span class="hl-orange">1</span> — samo jedan korak ulijevo od
+              <span class="hl-red">crvene linije</span>.
+              <br><br>
+              Primjer: <span class="hl-green">SB = A B B <strong>A</strong></span>,
+              <span class="hl-blue">LAB = A A D A</span> — zadnji znak
+              <span class="hl-green">SB</span>-a je <span class="hl-green">'A'</span>,
+              a prva dva znaka <span class="hl-blue">LAB</span>-a su <span class="hl-blue">'A' 'A'</span>.
+              Zahvaljujući <strong>preklapanju</strong>, kopirani <span class="hl-green">'A'</span>
+              odmah ulazi u <span class="hl-green">SB</span> i može se opet iskoristiti —
+              pa se podudara i drugi znak!
+              Rezultat: <strong>(</strong><span class="hl-orange">1</span>, <span class="hl-yellow">2</span>, <span class="hl-green">'D'</span><strong>)</strong> —
+              vrati se <span class="hl-orange">1</span> korak ulijevo, kopiraj
+              <span class="hl-yellow">2</span> znaka (<span class="hl-blue">AA</span>),
+              sljedeći koji se nije podudarao je <span class="hl-green">'D'</span>.
+              <br><br>
+              Zašto offset <span class="hl-orange">1</span>, a ne npr. <span class="hl-orange">4</span>?
+              Offset se uvijek mjeri od <span class="hl-red">crvene linije</span> do
+              <strong>početka</strong> podudaranja u <span class="hl-green">SB</span>-u —
+              a taj <span class="hl-green">'A'</span> je neposredno lijevo od nje,
+              dakle udaljenost je točno <span class="hl-orange">1</span>.
+              Upravo ovaj primjer pokazuje <strong>moć preklapanja</strong> —
+              offset <span class="hl-orange">1</span> uz duljinu <span class="hl-yellow">2</span>
+              moguć je samo zato što algoritam "grize vlastiti rep".
+            </div>
+          </div>
+
+          <div class="help-step">
+            <div class="help-step-num">2</div>
+            <div>
+              <strong>Izmjeri udaljenost — Offset <em>O</em></strong><br>
+              Koliko mjesta ulijevo od <span class="hl-red">crvene linije</span> počinje pronađeni niz
+              u <span class="hl-green">SB</span>-u. To je tvoj <span class="hl-orange">O</span>.
+              <br><br>
+              Napomena: ako se isti niz pojavljuje na <strong>više mjesta</strong> u
+              <span class="hl-green">SB</span>-u, algoritam uvijek bira ono podudaranje
+              koje daje <span class="hl-yellow">najveću duljinu</span> — ne nužno
+              <span class="hl-orange">najmanji offset</span>. Tek ako dvije pozicije daju
+              jednaku duljinu, svejedno je koja se odabere.
+            </div>
+          </div>
+
+          <div class="help-step">
+            <div class="help-step-num">3</div>
+            <div>
+              <strong>Izbroji ponavljanja — Length <em>L</em></strong><br>
+              Koliko se simbola zaredom podudara između <span class="hl-green">SB</span>-a
+              i <span class="hl-blue">LAB</span>-a. To je tvoj <span class="hl-yellow">L</span>.
+              <br><br>
+              Posebnost: duljina <span class="hl-yellow">L</span> može biti
+              <strong>veća od</strong> <span class="hl-orange">O</span> — to je
+              <strong>preklapanje</strong>. U tom slučaju algoritam kopira znak po znak
+              u petlji, i svaki novokopirani znak odmah postaje dostupan za sljedeće
+              kopiranje. Bez preklapanja, <span class="hl-yellow">L</span> bi bio
+              ograničen na maksimalno <span class="hl-orange">O</span> znakova.
+            </div>
+          </div>
+
+          <div class="help-step">
+            <div class="help-step-num">4</div>
+            <div>
+              <strong>Zapiši trojku i skoči</strong><br>
+              Odredi prvi simbol koji je prekinuo niz — to je <span class="hl-green">C</span>.
+              Zapiši trojku
+              <strong>(</strong><span class="hl-orange">O</span>, <span class="hl-yellow">L</span>, <span class="hl-green">C</span><strong>)</strong>
+              i pomakni <span class="hl-red">crvenu liniju</span> za
+              <span class="hl-yellow">L</span> + <span class="hl-mono">1</span> mjesta udesno.
+              <br><br>
+              Rubni slučaj — <span class="hl-red">EOF</span>: ako nakon
+              <span class="hl-yellow">L</span> kopiranih znakova nema više simbola
+              (dostigli smo kraj niza), umjesto znaka <span class="hl-green">C</span>
+              zapisuje se <span class="hl-red">EOF</span> i algoritam staje.
+              Kursor se tada pomiče samo za <span class="hl-yellow">L</span> mjesta,
+              <strong>bez</strong> dodatnog <span class="hl-mono">+1</span>.
+            </div>
+          </div>
+
+        </div>
+
+        <!-- OVERLAP -->
+        <div class="help-card help-card-purple">
+          <div class="help-card-title">⚡ Moć preklapanja (Overlap)</div>
+          <p>Preklapanje se događa kada je duljina podudaranja <span class="hl-yellow">L</span>
+          veća od pomaka <span class="hl-orange">O</span>.</p>
+
+          <div class="help-example">
+            <div class="help-example-label">Primjer: kompresija niza <span class="hl-mono">AAAAA</span></div>
+            <div class="help-example-steps">
+              <div>① Algoritam se vrati za <span class="hl-orange">1</span> mjesto (<span class="hl-mono">O=1</span>)</div>
+              <div>② Uzme onaj <span class="hl-mono">A</span> iz prošlosti i zapiše ga</div>
+              <div>③ Novi <span class="hl-mono">A</span> postaje dio prošlosti!</div>
+              <div>④ Opet se vrati za <span class="hl-mono">1</span> → opet <span class="hl-mono">A</span> → …</div>
+            </div>
+          </div>
+
+          <div class="help-rule">
+            <span class="help-rule-icon">🔑</span>
+            <div>Ako je <span class="hl-yellow">L &gt; O</span>, algoritam "grize vlastiti rep".<br>
+            Jednim simbolom iz prošlosti može generirati beskonačno dugi niz.<br>
+            Npr. trojka <span class="hl-mono">(1, 15, 'D')</span> nastala iz niza:<br> <span class="hl-green">B </span><span class="hl-yellow">B B B B B B B B B B B B B B B</span><span class="hl-blue"> D A A</span> B B A B A,<br> SB=1 (može biti bilo koji SB) i LAB=18</span> znači:<br>
+            <em>"Vrati se 1 korak i ponovi to što nađeš 15 puta."</em><br>
+			"Ako bi npr. imali slijedeći niz (bez razmaka, SB=6, LAB=4):<br> <span class="hl-green">b b a d a a </span> | <span class="hl-blue"> a a a a </span> | <span class="hl-mono">d</span> b a... rezultat (trojka) će biti <strong>(</strong><span class="hl-orange">1</span>, <span class="hl-yellow">4</span>, <span class="hl-green">'d'</span><strong>)</strong>
+            jer algoritam gleda i izvan LAB-a u dio podataka (prvi simbol) koji tek trebaju doći na obradu u LAB. Također u SB ulazi i simbol koji je bio "slijedeći" u identificiranoj trojci!"<br>
+			Ako gledamo verziju algoritma bez preklapanja moramo imati na umu da će simboli koji se nalaze u SB i LAB biti različiti od onih koji su prikazani u dijelu ovog simulatora:<br> <span class="hl-mono">"VIZUALIZACIJA KLIZNOG PROZORA"</span> </em></div>
+          </div>
+		  <!-- ENTROPIJA — objašnjenje -->
+<div style="margin-top:14px;border-top:1px solid rgba(160,102,255,0.2);padding-top:12px">
+  <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:11px;color:#a066ff;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px">📊 Kako čitati entropiju?</div>
+
+  <div class="help-step" style="margin-bottom:10px">
+    <div class="help-step-num" style="background:rgba(160,102,255,0.12);border-color:rgba(160,102,255,0.3);color:#a066ff">H</div>
+    <div>
+      <strong>Shannon-ova entropija</strong><br>
+      Mjeri prosječnu <em>količinu informacije</em> po simbolu:
+      <br><span class="hl-mono">H = −Σ pᵢ · log₂(pᵢ) [bit/sim]</span><br><br>
+      Ako je niz <span class="hl-mono">AAAAAAA</span> — svi znakovi isti,
+      <span class="hl-orange">p(A)=1</span> → <span class="hl-mono">H = 0</span>.
+      Nema iznenađenja, nema informacije.<br>
+      Ako je niz savršeno slučajan → <span class="hl-mono">H = log₂(σ)</span>
+      (maksimum, npr. <span class="hl-green">8 b/sym</span> za tekst).
+    </div>
+  </div>
+
+  <div class="help-step" style="margin-bottom:10px">
+    <div class="help-step-num" style="background:rgba(160,102,255,0.12);border-color:rgba(160,102,255,0.3);color:#a066ff">R</div>
+    <div>
+      <strong>Redundancija</strong><br>
+      Koliko % bitova je "izgubljeno" zbog fiksne kodne duljine:<br>
+      <span class="hl-mono">R = (fiksno − H) / fiksno × 100%</span><br><br>
+      Primjer: <span class="hl-orange">H=0</span>, fiksno
+      <span class="hl-green">8b</span> →
+      <span style="color:var(--red)">redundancija 100%</span> — cijeli
+      prostor od 8b koristimo za jednu jedinu vrijednost.
+    </div>
+  </div>
+
+  <div class="help-step" style="margin-bottom:10px">
+    <div class="help-step-num" style="background:rgba(160,102,255,0.12);border-color:rgba(160,102,255,0.3);color:#a066ff">Σ</div>
+    <div>
+      <strong>Entropija trojki = H(O) + H(L) + H(C)</strong><br>
+      Budući da su O, L i C <em>nezavisne</em> komponente trojke,
+      ukupna entropija se zbraja:<br>
+      <span class="hl-mono">H(trojka) = H(O) + H(L) + H(C)</span><br><br>
+      Visoka <span class="hl-yellow">H(L)</span> znači da duljine
+      <em>variraju</em> — algoritam pronalazi podudaranja različitih
+      duljina → dobar znak.<br>
+      Niska <span class="hl-orange">H(O)</span> znači da su offseti
+      slični — SB možda prevelik za ovaj niz.
+    </div>
+  </div>
+
+  <div class="help-example">
+    <div class="help-example-label">Primjer iz simulatora (binarni niz, SB=4, LAB=4)</div>
+    <div class="help-example-steps">
+      <div>H(original) = <span class="hl-orange">0.000</span> b/sym → niz je savršeno predvidljiv</div>
+      <div>H(trojke) = <span style="color:#a066ff">2.815</span> b/trojka = 0.72(O) + 1.37(L) + 0.72(C)</div>
+      <div>Fiksno: <span class="hl-green">8b/sym</span> → LZ77: <span class="hl-green">1.82b/sym</span> → teoret.: <span style="color:#a066ff">0.32b/sym</span></div>
+      <div style="color:var(--text2)">LZ77 dobro komprimira, ali trojke još imaju <span style="color:var(--red)">82.4%</span> redundancije</div>
+      <div style="color:var(--text2)">→ 2. stupanj kompresije (Huffman na trojkama) bi dodatno smanjio za ~82%</div>
+    </div>
+  </div>
+
+  <div class="help-rule" style="margin-top:10px">
+    <span class="help-rule-icon">💡</span>
+    <div>
+      <strong>Ključna poanta:</strong> LZ77 sam po sebi ne dostiže
+      teorijski minimum — koristi <em>fiksnu</em> duljinu za trojke.
+      Kombinacija <span class="hl-mono">LZ77 + Huffman</span> (ili
+      aritmetičko kodiranje) na trojkama može dosegnuti entropijsku
+      granicu. Upravo tako funkcionira
+      <span class="hl-mono">DEFLATE</span> algoritam koji koristi
+      <span class="hl-green">ZIP</span> i
+      <span class="hl-green">PNG</span>.
+    </div>
+  </div>
+</div>
+        </div>
+
+        <!-- BIT COST -->
+        <div class="help-card help-card-dark">
+          <div class="help-card-title">📉 Cijena vs. zarada</div>
+          <p>Svaka trojka <span class="hl-mono">(O, L, C)</span> zauzima fiksni broj bitova:</p>
+
+          <div class="help-formula" id="helpFormula">
+            \[\lceil \log_2 d_{\max} \rceil + \lceil \log_2 (l_{\max}+1) \rceil + \lceil \log_2 \sigma \rceil\]
+          </div>
+
+          <div class="help-rule" style="margin-top:10px">
+            <span class="help-rule-icon">⚠️</span>
+            <div>
+              Da bi kompresija bila <strong>uspješna</strong>, jedna trojka mora zamijeniti
+              <em>više</em> bitova nego što sama zauzima.<br><br>
+              Ako trošiš <span class="hl-orange">13 bitova</span> za trojku, a tvoj
+              <span class="hl-yellow">L = 0</span> — zapravo si
+              <span style="color:var(--red)">povećao datoteku</span>:
+              jedan znak od <span class="hl-green">8 b</span> zamijenio si trojkom od
+              <span class="hl-orange">13 b</span>.
+            </div>
+          </div>
+
+          <div class="help-table">
+            <div class="help-table-row header">
+              <span>Slučaj</span><span>Trojka</span><span>Efikasnost</span>
+            </div>
+            <div class="help-table-row">
+              <span>Nema podudaranja</span>
+              <span class="hl-mono">(0, 0, C)</span>
+              <span style="color:var(--red)">lošija</span>
+            </div>
+            <div class="help-table-row">
+              <span>Kratko podudaranje</span>
+              <span class="hl-mono">(O, 1, C)</span>
+              <span style="color:var(--yellow)">neutralna</span>
+            </div>
+            <div class="help-table-row">
+              <span>Dugo podudaranje</span>
+              <span class="hl-mono">(O, L≫1, C)</span>
+              <span style="color:var(--accent)">odlična</span>
+            </div>
+            <div class="help-table-row">
+              <span>Preklapanje</span>
+              <span class="hl-mono">(1, L≫O, C)</span>
+              <span style="color:var(--accent)">maksimalna</span>
+            </div>
+          </div>
+
+          <!-- WHY sigma=256 and dmax+1 -->
+          <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+            <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:11px;color:var(--text2);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px">🔍 Zašto baš ti brojevi?</div>
+
+            <div class="help-step" style="margin-bottom:10px">
+              <div class="help-step-num" style="background:rgba(0,145,255,0.12);border-color:rgba(0,145,255,0.3);color:var(--accent2)">σ</div>
+              <div>
+                <strong>Zašto σ = 256?</strong><br>
+                Jer radimo s <strong>bajtovima</strong>. Jedan bajt može poprimiti vrijednosti
+                od 0 do 255 — ukupno <span class="hl-blue">256 različitih simbola</span>.
+                Da bismo jedinstveno identificirali jedan simbol trebamo:
+                <span class="hl-mono">⌈log₂ 256⌉ = 8 bitova</span> — točno 1 bajt.<br>
+                Za binarni mod (σ=2): samo <span class="hl-mono">0</span> i <span class="hl-mono">1</span>
+                → <span class="hl-mono">⌈log₂ 2⌉ = 1 bit</span>.<br>
+                <strong>Zlatno pravilo:</strong> za kodiranje jednog simbola iz abecede
+                veličine σ trebamo <span class="hl-mono">⌈log₂ σ⌉</span> bitova —
+                minimalni broj bitova koji može razlikovati σ različitih vrijednosti.
+              </div>
+            </div>
+
+            <div class="help-step" style="margin-bottom:10px">
+              <div class="help-step-num" style="background:rgba(255,107,53,0.12);border-color:rgba(255,107,53,0.3);color:var(--accent3)">+1</div>
+              <div>
+                <strong>Zašto d<sub>max</sub>+1 a ne d<sub>max</sub>?</strong><br>
+                Jer offset <span class="hl-orange">O</span> može biti i <strong>nula</strong>!<br>
+                Mogući offseti su: <span class="hl-mono">0, 1, 2, … , d<sub>max</sub></span>
+                — to je ukupno <span class="hl-orange">d<sub>max</sub>+1</span> različitih vrijednosti.<br>
+                Kada nema podudaranja, trojka je <span class="hl-mono">(0, 0, C)</span> —
+                i tu nulu <em>moramo</em> biti u stanju pohraniti!<br><br>
+                Isti razlog vrijedi za <span class="hl-yellow">l<sub>max</sub>+1</span>:
+                duljina <span class="hl-yellow">L</span> može biti
+                <span class="hl-mono">0, 1, 2, … , l<sub>max</sub></span>.
+              </div>
+            </div>
+
+            <div class="help-example" style="margin-top:4px">
+              <div class="help-example-label">Ilustracija: d<sub>max</sub> = 4</div>
+              <div class="help-example-steps">
+                <div>Bez nule: {1,2,3,4} → 4 vrijednosti → <span class="hl-mono">⌈log₂ 4⌉ = 2 bita</span></div>
+                <div>S nulom: {0,1,2,3,4} → <span class="hl-orange">5 vrijednosti</span> → <span class="hl-mono">⌈log₂ 5⌉ = <strong>3 bita</strong></span></div>
+                <div style="color:var(--red)">Bez +1: offset 4 ne bi stao, offset 0 bio bi nemoguć!</div>
+              </div>
+            </div>
+
+            <div class="help-rule" style="margin-top:10px">
+              <span class="help-rule-icon">📐</span>
+              <div>
+                <strong>Break-even formula</strong> — koliko trojki smije nastati:<br><br>
+                \(T_{\text{max}} = \dfrac{N \cdot b_C}{b_O + b_L + b_C}\)<br><br>
+                gdje je <span class="hl-mono">N</span> duljina niza,
+                <span class="hl-mono">b_C = ⌈log₂ σ⌉</span>,
+                <span class="hl-mono">b_O = ⌈log₂(d<sub>max</sub>+1)⌉</span>,
+                <span class="hl-mono">b_L = ⌈log₂(l<sub>max</sub>+1)⌉</span>.<br><br>
+                <strong>Primjer:</strong> N=22, σ=256, d<sub>max</sub>=4, l<sub>max</sub>=4:<br>
+                b_C=8, b_O=3, b_L=3 →
+                <span class="hl-yellow">T<sub>max</sub> = (22×8)/(3+3+8) = 176/14 ≈ 12,57</span><br>
+                Dakle ≤12 trojki → štedi &nbsp;|&nbsp; ≥13 trojki → povećava.
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ==================== STATE ====================
+let state = {
+  input: [],
+  sb: 4, lab: 4,
+  pos: 0,
+  triples: [],
+  done: false,
+  animating: false,
+  mode: 'text',
+  sigma: 256,
+  history: []   // snapshots for undo
+};
+
+// Parallel no-overlap state (always runs in sync with main state)
+let noovlp = {
+  pos: 0,
+  triples: []
+};
+
+// ==================== MODE ====================
+function setMode(m) {
+  state.mode = m;
+  state.sigma = (m === 'binary') ? 2 : 256;
+  document.getElementById('btnText').classList.toggle('active', m === 'text');
+  document.getElementById('btnBin').classList.toggle('active', m === 'binary');
+  validateInput();
+}
+
+function validateInput() {
+  const v = document.getElementById('inputStr').value;
+  const err = document.getElementById('errorMsg');
+  if (state.mode === 'binary' && /[^01]/.test(v)) {
+    err.classList.add('show');
+    return false;
+  }
+  err.classList.remove('show');
+  return true;
+}
+
+document.getElementById('inputStr').addEventListener('input', validateInput);
+
+// ==================== INIT ====================
+function initAlgo() {
+  if (!validateInput()) return;
+
+  const raw = document.getElementById('inputStr').value.trim();
+  if (!raw) return;
+
+  state.input = raw.split('');
+  state.sb  = Math.max(1, parseInt(document.getElementById('sbSize').value)  || 4);
+  state.lab = Math.max(1, parseInt(document.getElementById('labSize').value) || 4);
+  state.pos = 0;
+  state.triples = [];
+  state.done = false;
+  state.animating = false;
+  state.history = [];
+  state.sigma = (state.mode === 'binary') ? 2 : 256;
+
+  document.getElementById('btnStep').disabled = false;
+  document.getElementById('btnPrev').disabled = true;
+  document.getElementById('stepCounter').textContent = 'Korak 0';
+  document.getElementById('eofBadge').style.display = 'none';
+  document.getElementById('infoTriple').style.display = 'none';
+  document.getElementById('infoLabel').textContent = 'Korak —';
+  document.getElementById('infoContent').innerHTML =
+    '<em style="color:var(--text3)">Pritisni "Sljedeći korak" za prvu trojku.</em>';
+  document.getElementById('triplesBody').innerHTML = '';
+  document.getElementById('prevBox').style.display = 'none';
+  document.getElementById('prevBox').classList.remove('visible');
+
+  // Reset no-overlap state
+  noovlp.pos = 0;
+  noovlp.triples = [];
+  document.getElementById('noovlpBody').innerHTML = '';
+  document.getElementById('noovlpTriple').style.display = 'none';
+  document.getElementById('noovlpInfo').innerHTML =
+    '<em style="color:var(--text3)">Pritisni "Sljedeći korak" za usporedbu.</em>';
+  document.getElementById('noovlpStats').innerHTML = '';
+
+  renderTape(null, false);
+  renderFormula();
+  renderStats();
+  renderEntropy();
+  decInit();
+}
+
+// ==================== LZ77 STEP ====================
+function computeStep(pos) {
+  const input = state.input;
+  const n = input.length;
+  const sbStart = Math.max(0, pos - state.sb);
+  const sbStr = input.slice(sbStart, pos);
+  const labStr = input.slice(pos, Math.min(n, pos + state.lab));
+
+  let bestOffset = 0, bestLen = 0;
+
+  // Find longest match, allow overlap
+  for (let o = 1; o <= sbStr.length; o++) {
+    let len = 0;
+    const maxLen = Math.min(state.lab, n - pos);
+    while (len < maxLen) {
+      const srcIdx = sbStr.length - o + (len % o);
+      if (srcIdx < 0 || srcIdx >= sbStr.length) break;
+      if (sbStr[srcIdx] !== input[pos + len]) break;
+      len++;
+    }
+    if (len > bestLen) {
+      bestLen = len;
+      bestOffset = o;
+    }
+  }
+
+  const nextCharIdx = pos + bestLen;
+  let nextChar;
+  if (nextCharIdx >= n) {
+    nextChar = 'EOF';
+  } else {
+    nextChar = input[nextCharIdx];
+  }
+
+  // Match positions in original tape
+  const srcStart = pos - bestOffset;
+  const srcEnd = srcStart + bestLen - 1;
+
+  return {
+    offset: bestOffset,
+    len: bestLen,
+    char: nextChar,
+    advance: bestLen + (nextChar === 'EOF' ? 0 : 1),
+    matchSrc: bestLen > 0 ? { start: srcStart, end: srcEnd } : null,
+    matchTgt: bestLen > 0 ? { start: pos, end: pos + bestLen - 1 } : null,
+    sbStart, sbEnd: pos - 1,
+    labStart: pos, labEnd: Math.min(n - 1, pos + state.lab - 1),
+    pos
+  };
+}
+
+// ==================== NO-OVERLAP STEP ====================
+// Same as computeStep but match length is capped at offset (no overlap allowed)
+function computeStepNoOverlap(pos) {
+  const input = state.input;
+  const n = input.length;
+  const sbStart = Math.max(0, pos - state.sb);
+  const sbStr = input.slice(sbStart, pos);
+
+  let bestOffset = 0, bestLen = 0;
+
+  for (let o = 1; o <= sbStr.length; o++) {
+    let len = 0;
+    // KEY DIFFERENCE: cap maxLen at offset so no overlap is possible
+    const maxLen = Math.min(state.lab, n - pos, o);
+    while (len < maxLen) {
+      const srcIdx = sbStr.length - o + len;
+      if (srcIdx < 0 || srcIdx >= sbStr.length) break;
+      if (sbStr[srcIdx] !== input[pos + len]) break;
+      len++;
+    }
+    if (len > bestLen) {
+      bestLen = len;
+      bestOffset = o;
+    }
+  }
+
+  const nextCharIdx = pos + bestLen;
+  const nextChar = nextCharIdx >= n ? 'EOF' : input[nextCharIdx];
+  const srcStart = pos - bestOffset;
+
+  return {
+    offset: bestOffset,
+    len: bestLen,
+    char: nextChar,
+    advance: bestLen + (nextChar === 'EOF' ? 0 : 1),
+    pos
+  };
+}
+
+function renderNoOverlapStep(stepNum, withOverlapStep) {
+  const step = computeStepNoOverlap(noovlp.pos);
+  const bpt  = bitsPerTriple();
+
+  // Advance no-overlap cursor
+  const triple = { o: step.offset, l: step.len, c: step.char, bits: bpt };
+  noovlp.triples.push(triple);
+  noovlp.pos += step.advance;
+
+  // ── Info text ──
+  let html = '';
+  if (step.len === 0) {
+    html += `❌ <strong>Nema podudaranja</strong> bez preklapanja.<br>`;
+    html += `Direktni zapis znaka <span class="hi">'${step.char}'</span>.`;
+  } else {
+    const copied = state.input.slice(step.pos, step.pos + step.len).join('');
+    html += `✅ Podudaranje: <span class="hi">"${copied}"</span>, offset <span class="hi">${step.offset}</span>, duljina <span class="hi">${step.len}</span>.<br>`;
+    // Compare with overlap version
+    if (step.len < withOverlapStep.len) {
+      html += `⚠️ Bez preklapanja duljina je <span class="hi2">${step.len}</span> umjesto <span class="same">${withOverlapStep.len}</span> — kraća referenca!`;
+    } else if (step.len === withOverlapStep.len) {
+      html += `<span class="same">≡</span> Ista duljina kao s preklapanjem (${step.len}).`;
+    }
+  }
+  document.getElementById('noovlpInfo').innerHTML = html;
+
+  // ── Triple display ──
+  const tv = document.getElementById('noovlpTripleVal');
+  tv.innerHTML = `(<span style="color:var(--accent3)">${step.offset}</span>, <span style="color:var(--yellow)">${step.len}</span>, <span style="color:#a066ff">'${step.char}'</span>)`;
+  document.getElementById('noovlpTriple').style.display = 'block';
+
+  // ── Diff line ──
+  const diffEl = document.getElementById('noovlpDiff');
+  const differs = step.offset !== withOverlapStep.offset || step.len !== withOverlapStep.len;
+  if (differs) {
+    diffEl.innerHTML =
+      `<span class="worse">≠ S preklapanjem: (${withOverlapStep.offset}, ${withOverlapStep.len}, '${withOverlapStep.char}')</span>`;
+  } else {
+    diffEl.innerHTML = `<span class="equal">= Isti rezultat kao s preklapanjem</span>`;
+  }
+
+  // ── Add row to table ──
+  const body = document.getElementById('noovlpBody');
+  body.querySelectorAll('.noovlp-row').forEach(r => r.classList.remove('latest'));
+  const row = document.createElement('div');
+  row.className = 'noovlp-row latest' + (differs ? ' differs' : '');
+  row.innerHTML = `
+    <span class="n">${stepNum}</span>
+    <span class="o">${step.offset}</span>
+    <span class="l">${step.len}</span>
+    <span class="c">${step.char === 'EOF' ? '<span style="color:var(--red)">EOF</span>' : `'${step.char}'`}</span>
+    <span class="b">${bpt}b</span>
+  `;
+  body.appendChild(row);
+  body.scrollTop = body.scrollHeight;
+
+  // ── Stats ──
+  const totalNoOvlp = noovlp.triples.length * bpt;
+  const totalOvlp   = state.triples.length * bpt;
+  const diff = totalNoOvlp - totalOvlp;
+  const statsEl = document.getElementById('noovlpStats');
+  statsEl.innerHTML =
+    `Trojke bez preklap.: <span class="v">${noovlp.triples.length}</span> &nbsp;|&nbsp; ` +
+    `Bitovi: <span class="v">${totalNoOvlp}</span><br>` +
+    (diff > 0
+      ? `<span class="vw">▲ ${diff} b više</span> nego s preklapanjem`
+      : diff < 0
+        ? `<span class="vb">▼ ${Math.abs(diff)} b manje</span> nego s preklapanjem`
+        : `<span style="color:var(--text3)">= Isti broj bitova</span>`);
+}
+function nextStep() {
+  if (state.done || state.animating) return;
+  state.animating = true;
+  document.getElementById('btnStep').disabled = true;
+  document.getElementById('btnPrev').disabled = true;
+
+  const step = computeStep(state.pos);
+  const stepNum = state.triples.length + 1;
+
+  // ── Save snapshot BEFORE mutating state ──
+  state.history.push({
+    pos: state.pos,
+    triples: state.triples.map(t => ({...t})),
+    noovlpPos: noovlp.pos,
+    noovlpTriples: noovlp.triples.map(t => ({...t})),
+    noovlpInfoHTML: document.getElementById('noovlpInfo').innerHTML,
+    noovlpTripleVisible: document.getElementById('noovlpTriple').style.display !== 'none',
+    noovlpTripleValHTML: document.getElementById('noovlpTripleVal').innerHTML,
+    noovlpDiffHTML: document.getElementById('noovlpDiff').innerHTML,
+    noovlpBodyHTML: document.getElementById('noovlpBody').innerHTML,
+    noovlpStatsHTML: document.getElementById('noovlpStats').innerHTML,
+    infoLabel:   document.getElementById('infoLabel').textContent,
+    infoContent: document.getElementById('infoContent').innerHTML,
+    infoTripleVisible: document.getElementById('infoTriple').style.display !== 'none',
+    infoTripleHTML: document.getElementById('tripleDisplay').innerHTML,
+    prevBoxVisible: document.getElementById('prevBox').style.display !== 'none',
+    prevLabel:   document.getElementById('prevLabel').textContent,
+    prevContent: document.getElementById('prevContent').innerHTML,
+    prevTripleVisible: document.getElementById('prevTriple').style.display !== 'none',
+    prevTripleHTML: document.getElementById('prevTripleDisplay').innerHTML,
+    stepCounter: document.getElementById('stepCounter').textContent,
+    eofVisible:  document.getElementById('eofBadge').style.display !== 'none',
+    done: state.done,
+    triplesBodyHTML: document.getElementById('triplesBody').innerHTML,
+  });
+
+  // ── Phase 1: highlight match on tape, show "što se pronašlo" explanation ──
+  renderTape(step, true);
+  showInfoPhase1(step, stepNum);
+
+  setTimeout(() => {
+    // ── Archive phase-1 content into "Prethodni korak" box ──
+    archiveToPrevBox(stepNum);
+
+    // ── Phase 2: advance cursor on tape ──
+    const triple = { o: step.offset, l: step.len, c: step.char, bits: bitsPerTriple() };
+    state.triples.push(triple);
+    state.pos += step.advance;
+
+    const eof = (step.char === 'EOF' || state.pos >= state.input.length);
+    if (eof) {
+      state.done = true;
+      document.getElementById('eofBadge').style.display = 'block';
+    }
+
+    renderTape(null, false);
+    addTripleRow(triple, stepNum);
+    showInfoPhase2(step, stepNum);
+    renderNoOverlapStep(stepNum, step);
+    renderStats();
+    decInit();   // refresh decoder with latest triples
+    document.getElementById('stepCounter').textContent = `Korak ${stepNum}`;
+
+    state.animating = false;
+    document.getElementById('btnPrev').disabled = false;
+    if (!state.done) {
+      document.getElementById('btnStep').disabled = false;
+    }
+  }, 800);
+}
+
+// ==================== PREV STEP ====================
+function prevStep() {
+  if (state.animating || state.history.length === 0) return;
+
+  const snap = state.history.pop();
+
+  // Restore mutable state
+  state.pos     = snap.pos;
+  state.triples = snap.triples.map(t => ({...t}));
+  state.done    = snap.done;
+
+  // Restore no-overlap state
+  noovlp.pos     = snap.noovlpPos;
+  noovlp.triples = snap.noovlpTriples.map(t => ({...t}));
+  document.getElementById('noovlpInfo').innerHTML              = snap.noovlpInfoHTML;
+  document.getElementById('noovlpTriple').style.display        = snap.noovlpTripleVisible ? 'block' : 'none';
+  document.getElementById('noovlpTripleVal').innerHTML         = snap.noovlpTripleValHTML;
+  document.getElementById('noovlpDiff').innerHTML              = snap.noovlpDiffHTML;
+  document.getElementById('noovlpBody').innerHTML              = snap.noovlpBodyHTML;
+  document.getElementById('noovlpStats').innerHTML             = snap.noovlpStatsHTML;
+
+  // Restore tape
+  renderTape(null, false);
+
+  // Restore info panels
+  document.getElementById('infoLabel').textContent    = snap.infoLabel;
+  document.getElementById('infoContent').innerHTML    = snap.infoContent;
+  document.getElementById('infoTriple').style.display = snap.infoTripleVisible ? 'block' : 'none';
+  document.getElementById('tripleDisplay').innerHTML  = snap.infoTripleHTML;
+
+  // Restore prev box
+  const prevBox = document.getElementById('prevBox');
+  prevBox.style.display = snap.prevBoxVisible ? 'block' : 'none';
+  if (snap.prevBoxVisible) prevBox.classList.add('visible');
+  else prevBox.classList.remove('visible');
+  document.getElementById('prevLabel').textContent         = snap.prevLabel;
+  document.getElementById('prevContent').innerHTML         = snap.prevContent;
+  document.getElementById('prevTriple').style.display      = snap.prevTripleVisible ? 'block' : 'none';
+  document.getElementById('prevTripleDisplay').innerHTML   = snap.prevTripleHTML;
+
+  // Restore triples table
+  document.getElementById('triplesBody').innerHTML = snap.triplesBodyHTML;
+
+  // Restore other UI
+  document.getElementById('stepCounter').textContent      = snap.stepCounter;
+  document.getElementById('eofBadge').style.display       = snap.eofVisible ? 'block' : 'none';
+
+  renderStats();
+
+  // Update button states
+  document.getElementById('btnStep').disabled = false;
+  document.getElementById('btnPrev').disabled = state.history.length === 0;
+}
+function archiveToPrevBox(stepNum) {
+  const prevBox     = document.getElementById('prevBox');
+  const prevLabel   = document.getElementById('prevLabel');
+  const prevContent = document.getElementById('prevContent');
+  const prevTriple  = document.getElementById('prevTriple');
+  const prevTD      = document.getElementById('prevTripleDisplay');
+
+  prevLabel.textContent   = document.getElementById('infoLabel').textContent;
+  prevContent.innerHTML   = document.getElementById('infoContent').innerHTML;
+
+  const curTriple = document.getElementById('infoTriple');
+  if (curTriple.style.display !== 'none') {
+    prevTD.innerHTML = document.getElementById('tripleDisplay').innerHTML;
+    prevTriple.style.display = 'block';
+  } else {
+    prevTriple.style.display = 'none';
+  }
+
+  prevBox.style.display = 'block';
+  prevBox.classList.remove('visible');
+  // Force reflow so animation re-triggers
+  void prevBox.offsetWidth;
+  prevBox.classList.add('visible');
+}
+
+// ==================== RENDER TAPE ====================
+const CELLS_PER_ROW = 24;
+
+function renderTape(step, showMatch) {
+  const tape = document.getElementById('tape');
+  const n = state.input.length;
+  const pos = state.pos;
+  const sbStart = Math.max(0, pos - state.sb);
+
+  tape.innerHTML = '';
+
+  const numRows = Math.ceil(n / CELLS_PER_ROW);
+
+  for (let row = 0; row < numRows; row++) {
+    const rowStart = row * CELLS_PER_ROW;
+    const rowEnd   = Math.min(n, rowStart + CELLS_PER_ROW);
+
+    const rowWrap = document.createElement('div');
+    rowWrap.className = 'tape-row-wrap';
+
+    // --- Cells row ---
+    const rowEl = document.createElement('div');
+    rowEl.className = 'tape-row';
+    rowEl.style.position = 'relative';
+
+    for (let i = rowStart; i < rowEnd; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.id = `cell-${i}`;
+
+      let cls = 'future';
+      if (i < sbStart)                                   cls = 'done';
+      else if (i >= sbStart && i < pos)                  cls = 'sb';
+      else if (i >= pos && i < pos + state.lab && i < n) cls = 'lb';
+      cell.classList.add(cls);
+
+      if (showMatch && step) {
+        if (step.matchSrc && i >= step.matchSrc.start && i <= step.matchSrc.end) {
+          cell.classList.remove('sb','lb','done','future');
+          cell.classList.add('match-src');
+        }
+        if (step.matchTgt && i >= step.matchTgt.start && i <= step.matchTgt.end) {
+          cell.classList.remove('sb','lb','done','future');
+          cell.classList.add('match-tgt');
+        }
+      }
+
+      cell.textContent = state.input[i];
+      rowEl.appendChild(cell);
+    }
+
+    rowWrap.appendChild(rowEl);
+
+    // --- Index row ---
+    const idxRow = document.createElement('div');
+    idxRow.className = 'tape-row-indices';
+    for (let i = rowStart; i < rowEnd; i++) {
+      const idxEl = document.createElement('div');
+      idxEl.className = 'cell-idx';
+      idxEl.textContent = i;
+      idxRow.appendChild(idxEl);
+    }
+    rowWrap.appendChild(idxRow);
+
+    tape.appendChild(rowWrap);
+  }
+
+  // Place pointer AFTER layout is painted — left edge of target cell
+  requestAnimationFrame(() => {
+    const targetCell = document.getElementById(`cell-${pos}`);
+    if (!targetCell) return;
+    const rowEl = targetCell.parentElement; // .tape-row
+    const rowRect = rowEl.getBoundingClientRect();
+    const cellRect = targetCell.getBoundingClientRect();
+    const leftEdge = cellRect.left - rowRect.left;
+
+    const ptr = document.createElement('div');
+    ptr.className = 'row-pointer';
+    ptr.style.left = `${leftEdge}px`;
+    rowEl.appendChild(ptr);
+  });
+}
+
+// ==================== INFO BOX ====================
+
+// Phase 1: called during animation — shows what was found (visible for ~800ms)
+function showInfoPhase1(step, stepNum) {
+  document.getElementById('infoLabel').textContent = `Korak ${stepNum} — traženje podudaranja…`;
+
+  const pos = step.pos;
+  const sbStart = Math.max(0, pos - state.sb);
+  const sbContent = state.input.slice(sbStart, pos).join('') || '(prazan)';
+  const labContent = state.input.slice(pos, Math.min(state.input.length, pos + state.lab)).join('') || '(kraj)';
+
+  let html = '';
+  html += `<strong>Pozicija:</strong> <span class="highlight">${pos}</span> &nbsp;|&nbsp; `;
+  html += `<strong>SB:</strong> <span class="highlight">${sbContent}</span> &nbsp;|&nbsp; `;
+  html += `<strong>LAB:</strong> <span class="highlight2">${labContent}</span><br><br>`;
+
+  if (step.len > 0) {
+    const srcStr = state.input.slice(step.matchSrc.start, step.matchSrc.end + 1).join('');
+    html += `✅ <strong>Pronađeno podudaranje:</strong> niz <span class="highlight3">"${srcStr}"</span><br>`;
+    html += `&nbsp;&nbsp;→ offset <span class="highlight3">${step.offset}</span> unazad, duljina <span class="highlight3">${step.len}</span><br>`;
+    if (step.offset < step.len) {
+      html += `<br>⚡ <strong>Preklapanje aktivno!</strong> Offset (${step.offset}) &lt; Duljina (${step.len})<br>`;
+      html += `&nbsp;&nbsp;Algoritam kopira znak-po-znak u petlji (run-length efekt).`;
+    }
+  } else {
+    html += `❌ <strong>Nema podudaranja</strong> u Search Bufferu.<br>`;
+    html += `Sljedeći znak se zapisuje direktno bez reference.`;
+  }
+
+  document.getElementById('infoContent').innerHTML = html;
+
+  // Show triple preview
+  const td = document.getElementById('tripleDisplay');
+  td.innerHTML = `(<span class="t-o">${step.offset}</span>, <span class="t-l">${step.len}</span>, <span class="t-c">'${step.char}'</span>)`;
+  document.getElementById('infoTriple').style.display = 'block';
+}
+
+// Phase 2: called after cursor moves — PERMANENT explanation until next step
+function showInfoPhase2(step, stepNum) {
+  document.getElementById('infoLabel').textContent = `Korak ${stepNum} — rezultat`;
+
+  const pos = step.pos; // position BEFORE advance
+  let html = '';
+
+  html += `<strong>Generirana trojka:</strong><br><br>`;
+
+  html += `<span class="highlight3">O = ${step.offset}</span> — `;
+  if (step.offset === 0) {
+    html += `nema podudaranja, direktni zapis.<br>`;
+  } else {
+    html += `idi <strong>${step.offset}</strong> ${step.offset === 1 ? 'znak' : 'znaka'} unazad od kursora (pozicija ${pos - step.offset}).<br>`;
+  }
+
+  html += `<span class="highlight3">L = ${step.len}</span> — `;
+  if (step.len === 0) {
+    html += `kopiraj <strong>0</strong> znakova (nema podudaranja).<br>`;
+  } else {
+    const copied = state.input.slice(pos, pos + step.len).join('');
+    html += `kopiraj <strong>${step.len}</strong> ${step.len === 1 ? 'znak' : 'znaka'}: <span class="highlight3">"${copied}"</span>.<br>`;
+  }
+
+  html += `<span class="highlight">${step.char === 'EOF' ? 'EOF' : `C = '${step.char}'`}</span> — `;
+  if (step.char === 'EOF') {
+    html += `kraj datoteke, kompresija završena.<br>`;
+  } else {
+    html += `sljedeći literal nakon kopiranja.<br>`;
+  }
+
+  html += `<br>📍 Kursor napreduje za <span class="highlight2">${step.advance}</span> ${step.advance === 1 ? 'poziciju' : 'pozicije'} → nova pozicija: <span class="highlight2">${state.pos}</span>.`;
+
+  document.getElementById('infoContent').innerHTML = html;
+
+  // Keep triple visible
+  const td = document.getElementById('tripleDisplay');
+  td.innerHTML = `(<span class="t-o">${step.offset}</span>, <span class="t-l">${step.len}</span>, <span class="t-c">'${step.char}'</span>)`;
+  document.getElementById('infoTriple').style.display = 'block';
+}
+
+// ==================== TRIPLES TABLE ====================
+function addTripleRow(t, num) {
+  const body = document.getElementById('triplesBody');
+
+  // Remove latest class from previous
+  body.querySelectorAll('.triple-row').forEach(r => r.classList.remove('latest'));
+
+  const row = document.createElement('div');
+  row.className = 'triple-row latest';
+  row.innerHTML = `
+    <span class="step-n">${num}</span>
+    <span class="val-o">${t.o}</span>
+    <span class="val-l">${t.l}</span>
+    <span class="val-c">${t.c === 'EOF' ? '<span style="color:var(--red)">EOF</span>' : `'${t.c}'`}</span>
+    <span class="val-b">${t.bits} b</span>
+  `;
+  body.appendChild(row);
+  body.scrollTop = body.scrollHeight;
+}
+
+// ==================== BIT CALCULATIONS ====================
+function ceilLog2(x) {
+  if (x <= 1) return 0;
+  return Math.ceil(Math.log2(x));
+}
+
+function bitsPerTriple() {
+  const bO = ceilLog2(state.sb + 1);
+  const bL = ceilLog2(state.lab + 1);
+  const bC = ceilLog2(state.sigma);
+  return bO + bL + bC;
+}
+
+function bitsOriginal() {
+  return state.input.length * ceilLog2(state.sigma);
+}
+
+function bitsCompressed() {
+  return state.triples.length * bitsPerTriple();
+}
+
+function renderFormula() {
+  const bO = ceilLog2(state.sb + 1);
+  const bL = ceilLog2(state.lab + 1);
+  const bC = ceilLog2(state.sigma);
+  const total = bO + bL + bC;
+
+  const formulaDiv = document.getElementById('formulaDisplay');
+  formulaDiv.innerHTML = `\\[\\lceil\\log_2 ${state.sb + 1}\\rceil + \\lceil\\log_2 ${state.lab + 1}\\rceil + \\lceil\\log_2 ${state.sigma}\\rceil = ${bO} + ${bL} + ${bC} = ${total}\\text{ bit/trojka}\\]`;
+
+  if (window.MathJax) {
+    MathJax.typesetPromise([formulaDiv]).catch(e => console.log(e));
+  }
+
+  const brkDiv = document.getElementById('bitsBreakdown');
+  brkDiv.innerHTML = `
+    <span style="color:var(--text3)">Offset bits:</span> ⌈log₂(${state.sb}+1)⌉ = <span class="bval">${bO}</span>&nbsp;&nbsp;
+    <span style="color:var(--text3)">Len bits:</span> ⌈log₂(${state.lab}+1)⌉ = <span class="bval">${bL}</span>&nbsp;&nbsp;
+    <span style="color:var(--text3)">Char bits:</span> ⌈log₂(${state.sigma})⌉ = <span class="bval">${bC}</span>
+  `;
+}
+
+function renderStats() {
+  if (!state.input.length) return;
+  const orig = bitsOriginal();
+  const comp = bitsCompressed();
+  const saving = orig > 0 ? ((1 - comp / orig) * 100) : 0;
+  const bpT = bitsPerTriple();
+
+  document.getElementById('statOrig').textContent = orig;
+  document.getElementById('statOrigSub').textContent = `${state.input.length} znakova × ${ceilLog2(state.sigma)} b`;
+
+  document.getElementById('statComp').textContent = comp;
+  document.getElementById('statCompSub').textContent = `${state.triples.length} trojki × ${bpT} b`;
+
+  const savEl = document.getElementById('statSaving');
+  savEl.textContent = saving.toFixed(1) + '%';
+  savEl.style.color = saving > 0 ? 'var(--accent)' : saving < 0 ? 'var(--red)' : 'var(--yellow)';
+
+  document.getElementById('statSavingSub').textContent =
+    saving > 0 ? `Kompresija štedi ${orig - comp} bitova` :
+    saving < 0 ? `Kompresija POVEĆAVA za ${comp - orig} bitova` :
+    `Nema uštede`;
+
+  renderEntropy();
+}
+
+// ==================== ENTROPY ====================
+function shannonEntropy(symbols) {
+  if (!symbols.length) return 0;
+  const freq = {};
+  for (const s of symbols) freq[s] = (freq[s] || 0) + 1;
+  const n = symbols.length;
+  let H = 0;
+  for (const s in freq) {
+    const p = freq[s] / n;
+    H -= p * Math.log2(p);
+  }
+  return H;
+}
+
+function renderEntropy() {
+  const box = document.getElementById('entropyBox');
+
+  // Need at least 1 triple to show anything meaningful
+  if (!state.input.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+
+  // ── Original entropy ──
+  const Horig = shannonEntropy(state.input);
+  const bC = ceilLog2(state.sigma);
+  const origTotalBits = state.input.length * Horig; // theoretical minimum
+
+  document.getElementById('entropyOrig').textContent = Horig.toFixed(3) + ' b/sym';
+  document.getElementById('entropyOrigSub').textContent =
+    `teoret. min: ${origTotalBits.toFixed(1)} b &nbsp;(fiksno: ${bitsOriginal()} b)`;
+
+  // ── Compressed entropy: treat each triple as a "symbol" ──
+  // Represent each triple as a string key so we can measure its distribution
+  let noteHTML = '';
+  if (state.triples.length < 2) {
+    document.getElementById('entropyComp').textContent = '—';
+    document.getElementById('entropyCompSub').textContent = 'premalo trojki';
+    noteHTML = '<em style="color:var(--text3)">Generiraj više trojki za entropiju komprimiranog niza.</em>';
+    document.getElementById('entropyBarOrig').style.width = `${Math.min(100, (Horig / bC) * 100).toFixed(1)}%`;
+    document.getElementById('entropyBarComp').style.width = '0%';
+    document.getElementById('entropyNote').innerHTML = noteHTML;
+    return;
+  }
+
+  // Entropy of O values, L values, C values separately, then sum
+  const oVals = state.triples.map(t => String(t.o));
+  const lVals = state.triples.map(t => String(t.l));
+  const cVals = state.triples.map(t => String(t.c));
+
+  const Ho = shannonEntropy(oVals);
+  const Hl = shannonEntropy(lVals);
+  const Hc = shannonEntropy(cVals);
+  const Htotal = Ho + Hl + Hc; // bits per triple (theoretical)
+
+  const bO = ceilLog2(state.sb + 1);
+  const bL = ceilLog2(state.lab + 1);
+  const bpt = bitsPerTriple();
+
+  // Bits per original symbol via LZ77 (actual)
+  const actualBitsPerSym = state.triples.length > 0
+    ? (state.triples.length * bpt) / state.input.length : 0;
+  const theoretBitsPerSym = state.triples.length > 0
+    ? (state.triples.length * Htotal) / state.input.length : 0;
+
+  document.getElementById('entropyComp').textContent = Htotal.toFixed(3) + ' b/trojka';
+  document.getElementById('entropyCompSub').textContent =
+    `= ${Ho.toFixed(2)}(O) + ${Hl.toFixed(2)}(L) + ${Hc.toFixed(2)}(C)`;
+
+  // ── Interpret redundancy ──
+  const redundOrig = ((bC - Horig) / bC * 100).toFixed(1);
+  const redundComp = ((bpt - Htotal) / bpt * 100).toFixed(1);
+
+  noteHTML  = `Orig. redundancija: <span style="color:var(--accent)">${redundOrig}%</span> `;
+  noteHTML += `(fiksno ${bC}b vs H=${Horig.toFixed(2)}b)<br>`;
+  noteHTML += `LZ77 redundancija: <span style="color:#a066ff">${redundComp}%</span> `;
+  noteHTML += `(fiksno ${bpt}b vs H=${Htotal.toFixed(2)}b/trojka)<br>`;
+  noteHTML += `Prosj. b/sym: fiksno <span style="color:var(--accent3)">${actualBitsPerSym.toFixed(2)}</span>b`;
+  if (theoretBitsPerSym > 0) noteHTML += ` &nbsp;|&nbsp; teoret. <span style="color:#a066ff">${theoretBitsPerSym.toFixed(2)}</span>b`;
+  document.getElementById('entropyNote').innerHTML = noteHTML;
+
+  // ── Bar chart: as % of max possible (bC = 8 for text) ──
+  const maxBars = Math.max(bC, bpt, 8);
+  document.getElementById('entropyBarOrig').style.width =
+    `${Math.min(100, (Horig / maxBars) * 100).toFixed(1)}%`;
+  document.getElementById('entropyBarComp').style.width =
+    `${Math.min(100, (Htotal / maxBars) * 100).toFixed(1)}%`;
+}
+
+// ==================== DECODER ====================
+let decOpen = false; // kept for compat but decoder is always visible
+let dec = {
+  triples: [],
+  step: 0,
+  output: [],
+  history: []
+};
+
+function decInit() {
+  dec.triples = state.triples.map(t => ({...t}));
+  dec.step    = 0;
+  dec.output  = [];
+  dec.history = [];
+
+  const hint = document.getElementById('decHint');
+  const list = document.getElementById('decTriplesList');
+  const ctrl = document.getElementById('decControls');
+
+  if (dec.triples.length === 0) {
+    hint.innerHTML = '<em style="color:var(--text3)">Završi kodiranje — trojke će se pojaviti ovdje.</em>';
+    list.innerHTML = '';
+    ctrl.style.display = 'none';
+    document.getElementById('decOutputTape').innerHTML =
+      '<em style="color:var(--text3);font-size:12px">Ovdje će se prikazati rekonstruirani simboli...</em>';
+    document.getElementById('decWindowViz').style.display = 'none';
+    document.getElementById('decStepLabel').textContent = '—';
+    document.getElementById('decStepContent').innerHTML =
+      '<em style="color:var(--text3)">Klikni "Dekodiraj korak" za početak.</em>';
+    document.getElementById('decResultTriple').style.display = 'none';
+    return;
+  }
+
+  hint.innerHTML = `<span style="color:var(--text3);font-size:11px;font-family:'JetBrains Mono',monospace">${dec.triples.length} trojki • klikni "Dekodiraj korak"</span>`;
+  ctrl.style.display = 'flex';
+
+  renderDecTriplesList();
+  renderDecOutput();
+  document.getElementById('decStepLabel').textContent = '—';
+  document.getElementById('decStepContent').innerHTML =
+    '<em style="color:var(--text3)">Klikni "Dekodiraj korak" za početak.</em>';
+  document.getElementById('decResultTriple').style.display = 'none';
+  document.getElementById('decWindowViz').style.display = 'none';
+  document.getElementById('decStepCounter').textContent = `Korak 0 / ${dec.triples.length}`;
+  document.getElementById('btnDecNext').disabled = false;
+  document.getElementById('btnDecPrev').disabled = true;
+}
+
+function renderDecTriplesList() {
+  const list = document.getElementById('decTriplesList');
+  list.innerHTML = '';
+  dec.triples.forEach((t, i) => {
+    const div = document.createElement('div');
+    let cls = 'dec-triple-item ';
+    if (i < dec.step)       cls += 'done-dec';
+    else if (i === dec.step) cls += 'active';
+    else                     cls += 'pending';
+    div.className = cls;
+    div.innerHTML = `
+      <span class="dn">${i+1}</span>
+      <span class="do">${t.o}</span>
+      <span class="dl">${t.l}</span>
+      <span class="dc">${t.c === 'EOF' ? '<span style="color:var(--red)">EOF</span>' : `'${t.c}'`}</span>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function renderDecOutput(highlightFrom) {
+  const tape = document.getElementById('decOutputTape');
+  if (dec.output.length === 0) {
+    tape.innerHTML = '<em style="color:var(--text3);font-size:12px">Ovdje će se prikazati rekonstruirani simboli...</em>';
+    return;
+  }
+  tape.innerHTML = '';
+  dec.output.forEach((sym, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'dec-cell';
+    if (highlightFrom !== undefined && i >= highlightFrom && i < highlightFrom + 99) {
+      // newly added — will be coloured by caller
+    }
+    cell.classList.add('old-sym');
+    cell.innerHTML = `${sym}<span class="dec-idx">${i}</span>`;
+    tape.appendChild(cell);
+  });
+}
+
+function decNextStep() {
+  if (dec.step >= dec.triples.length) return;
+  document.getElementById('btnDecNext').disabled = true;
+  document.getElementById('btnDecPrev').disabled = true;
+
+  // Save snapshot
+  dec.history.push({
+    step: dec.step,
+    output: [...dec.output],
+    stepLabelText:   document.getElementById('decStepLabel').textContent,
+    stepContentHTML: document.getElementById('decStepContent').innerHTML,
+    resultVisible:   document.getElementById('decResultTriple').style.display !== 'none',
+    resultHTML:      document.getElementById('decResultVal').innerHTML,
+    windowVisible:   document.getElementById('decWindowViz').style.display !== 'none',
+    windowHTML:      document.getElementById('decWindowCells').innerHTML,
+  });
+
+  const t = dec.triples[dec.step];
+  const stepNum = dec.step + 1;
+  const outputBefore = dec.output.length;
+
+  // ── Decode this triple ──
+  const newSymbols = [];
+
+  if (t.o > 0 && t.l > 0) {
+    // Reference: go back O positions, copy L symbols (with overlap support)
+    for (let k = 0; k < t.l; k++) {
+      const srcIdx = dec.output.length - t.o;
+      if (srcIdx >= 0) newSymbols.push(dec.output[srcIdx]);
+      dec.output.push(dec.output[dec.output.length - t.o]);
+    }
+  }
+  if (t.c !== 'EOF') {
+    newSymbols.push(t.c);
+    dec.output.push(t.c);
+  }
+
+  dec.step++;
+
+  // ── Render output tape with highlights ──
+  const tape = document.getElementById('decOutputTape');
+  tape.innerHTML = '';
+  dec.output.forEach((sym, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'dec-cell';
+    if (i >= outputBefore) {
+      // newly decoded
+      const isRef = (i < outputBefore + newSymbols.length - (t.c !== 'EOF' ? 1 : 0)) && t.l > 0;
+      cell.classList.add(i < outputBefore + t.l ? 'ref-sym' : 'lit-sym');
+    } else {
+      cell.classList.add('old-sym');
+    }
+    cell.innerHTML = `${sym}<span class="dec-idx">${i}</span>`;
+    tape.appendChild(cell);
+  });
+
+  // ── Source highlight in window ──
+  const winViz = document.getElementById('decWindowViz');
+  const winCells = document.getElementById('decWindowCells');
+  if (t.o > 0 && t.l > 0) {
+    winViz.style.display = 'block';
+    winCells.innerHTML = '';
+    // Show window context: up to 8 cells before the copy point
+    const copyStart = outputBefore - t.o;
+    const showFrom = Math.max(0, copyStart - 2);
+    const showTo   = outputBefore - 1;
+    for (let i = showFrom; i <= showTo; i++) {
+      const wc = document.createElement('div');
+      wc.className = 'dec-cell';
+      const isSrc = i >= copyStart && i < copyStart + t.l;
+      wc.classList.add(isSrc ? 'src-ref' : 'old-sym');
+      wc.style.animation = 'none';
+      wc.innerHTML = `${dec.output[i]}<span class="dec-idx">${i}</span>`;
+      winCells.appendChild(wc);
+    }
+    // Arrow + new symbols
+    const arrow = document.createElement('span');
+    arrow.style.cssText = 'color:var(--text3);font-size:16px;align-self:center;margin:0 6px;';
+    arrow.textContent = '→';
+    winCells.appendChild(arrow);
+    newSymbols.forEach(s => {
+      const wc = document.createElement('div');
+      wc.className = 'dec-cell ref-sym';
+      wc.style.animation = 'none';
+      wc.textContent = s;
+      winCells.appendChild(wc);
+    });
+  } else {
+    winViz.style.display = 'none';
+  }
+
+  // ── Step explanation ──
+  document.getElementById('decStepLabel').textContent = `Trojka ${stepNum} / ${dec.triples.length}`;
+
+  let html = `<strong>Trojka:</strong> (<span class="dhl-o">${t.o}</span>, <span class="dhl-l">${t.l}</span>, <span class="dhl-c">'${t.c}'</span>)<br><br>`;
+
+  if (t.o === 0 && t.l === 0) {
+    html += `❌ Offset i duljina su <strong>0</strong> — nema reference.<br>`;
+    html += `Direktno zapisujemo literal <span class="dhl-c">'${t.c}'</span> na poziciju <span class="dhl-s">${outputBefore}</span>.`;
+  } else {
+    html += `↩ Idemo <span class="dhl-o">${t.o}</span> ${t.o === 1 ? 'korak' : 'koraka'} unazad u izlaznom bufferu`;
+    html += ` → pozicija <span class="dhl-s">${outputBefore - t.o}</span>.<br>`;
+    html += `📋 Kopiramo <span class="dhl-l">${t.l}</span> ${t.l === 1 ? 'simbol' : 'simbola'}`;
+    const copied = dec.output.slice(outputBefore, outputBefore + t.l).join(' ');
+    html += `: <span class="dhl-s">${copied}</span>`;
+    if (t.o < t.l) {
+      html += `<br>⚡ <strong>Preklapanje!</strong> O(${t.o}) &lt; L(${t.l}) — svaki kopirani simbol odmah postaje dostupan.`;
+    }
+    html += `.<br>`;
+    if (t.c !== 'EOF') {
+      html += `🔤 Dodajemo literal <span class="dhl-c">'${t.c}'</span> na poziciju <span class="dhl-s">${outputBefore + t.l}</span>.`;
+    }
+  }
+
+  if (t.c === 'EOF') {
+    html += `<br><br>🔚 <strong>EOF</strong> — dekodiranje završeno!`;
+  }
+
+  html += `<br><br>📍 Izlaz sada ima <span class="dhl-s">${dec.output.length}</span> simbola.`;
+
+  document.getElementById('decStepContent').innerHTML = html;
+
+  // Result strip
+  const rv = document.getElementById('decResultVal');
+  rv.innerHTML = `Dodano: <span style="color:var(--accent);font-family:\'JetBrains Mono\',monospace">${newSymbols.join(' ')}</span>`;
+  document.getElementById('decResultTriple').style.display = 'block';
+
+  document.getElementById('decStepCounter').textContent = `Korak ${dec.step} / ${dec.triples.length}`;
+
+  // Update triple list highlights
+  renderDecTriplesList();
+
+  // Re-enable buttons
+  document.getElementById('btnDecPrev').disabled = false;
+  if (dec.step < dec.triples.length) {
+    document.getElementById('btnDecNext').disabled = false;
+  }
+}
+
+function decPrevStep() {
+  if (dec.history.length === 0) return;
+  const snap = dec.history.pop();
+
+  dec.step   = snap.step;
+  dec.output = [...snap.output];
+
+  document.getElementById('decStepLabel').textContent   = snap.stepLabelText;
+  document.getElementById('decStepContent').innerHTML   = snap.stepContentHTML;
+  document.getElementById('decResultTriple').style.display = snap.resultVisible ? 'block' : 'none';
+  document.getElementById('decResultVal').innerHTML     = snap.resultHTML;
+  document.getElementById('decWindowViz').style.display = snap.windowVisible ? 'block' : 'none';
+  document.getElementById('decWindowCells').innerHTML   = snap.windowHTML;
+  document.getElementById('decStepCounter').textContent = `Korak ${dec.step} / ${dec.triples.length}`;
+
+  renderDecOutput();
+  renderDecTriplesList();
+
+  document.getElementById('btnDecNext').disabled = false;
+  document.getElementById('btnDecPrev').disabled = dec.history.length === 0;
+}
+
+function decReset() {
+  dec.step    = 0;
+  dec.output  = [];
+  dec.history = [];
+  renderDecTriplesList();
+  renderDecOutput();
+  document.getElementById('decStepLabel').textContent = '—';
+  document.getElementById('decStepContent').innerHTML = '<em style="color:var(--text3)">Klikni "Dekodiraj korak" za početak.</em>';
+  document.getElementById('decResultTriple').style.display = 'none';
+  document.getElementById('decWindowViz').style.display = 'none';
+  document.getElementById('decStepCounter').textContent = `Korak 0 / ${dec.triples.length}`;
+  document.getElementById('btnDecNext').disabled = false;
+  document.getElementById('btnDecPrev').disabled = true;
+}
+
+// ==================== BREAK-EVEN ANALYSIS ====================
+function lz77FullEncode(input, sb, lab, sigma) {
+  // Run full LZ77 encode silently, return number of triples
+  const n = input.length;
+  let pos = 0, triples = 0;
+  while (pos < n) {
+    const sbStart = Math.max(0, pos - sb);
+    const sbStr = input.slice(sbStart, pos);
+    let bestOffset = 0, bestLen = 0;
+    for (let o = 1; o <= sbStr.length; o++) {
+      let len = 0;
+      const maxLen = Math.min(lab, n - pos);
+      while (len < maxLen) {
+        const srcIdx = sbStr.length - o + (len % o);
+        if (srcIdx < 0 || srcIdx >= sbStr.length) break;
+        if (sbStr[srcIdx] !== input[pos + len]) break;
+        len++;
+      }
+      if (len > bestLen) { bestLen = len; bestOffset = o; }
+    }
+    const nextCharIdx = pos + bestLen;
+    const nextChar = nextCharIdx >= n ? 'EOF' : input[nextCharIdx];
+    const advance = bestLen + (nextChar === 'EOF' ? 0 : 1);
+    triples++;
+    pos += advance;
+    if (nextChar === 'EOF') break;
+  }
+  const bO = ceilLog2(sb + 1);
+  const bL = ceilLog2(lab + 1);
+  const bC = ceilLog2(sigma);
+  const bpt = bO + bL + bC;
+  const compBits = triples * bpt;
+  const origBits = n * bC;
+  return { triples, compBits, origBits, bpt, saving: origBits > 0 ? ((1 - compBits / origBits) * 100) : 0 };
+}
+
+function runBreakEven() {
+  const raw = document.getElementById('inputStr').value.trim();
+  if (!raw) { alert('Unesi niz prije analize!'); return; }
+
+  const sigma = state.mode === 'binary' ? 2 : 256;
+  const input = raw.split('');
+  const currSB  = Math.max(1, parseInt(document.getElementById('sbSize').value)  || 4);
+  const currLAB = Math.max(1, parseInt(document.getElementById('labSize').value) || 4);
+
+  // Test SB: 1..16, LAB: 1..16
+  const sbVals  = [1,2,3,4,5,6,7,8,10,12,16,20,32,64];
+  const labVals = [1,2,3,4,5,6,7,8,10,12,16,20,32,64];
+
+  const results = {};
+  let bestSaving = -Infinity, bestConfig = null;
+  let breakEvenConfigs = [], negCount = 0, posCount = 0, zeroCount = 0;
+
+  for (const sb of sbVals) {
+    results[sb] = {};
+    for (const lab of labVals) {
+      const r = lz77FullEncode(input, sb, lab, sigma);
+      results[sb][lab] = r;
+      if (r.saving > bestSaving) { bestSaving = r.saving; bestConfig = {sb, lab, ...r}; }
+      if (Math.abs(r.saving) < 5) { breakEvenConfigs.push({sb, lab, ...r}); zeroCount++; }
+      else if (r.saving > 0) posCount++;
+      else negCount++;
+    }
+  }
+
+  // Summary
+  const bePanel = document.getElementById('bePanel');
+  bePanel.style.display = 'block';
+  bePanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  let sumHTML = `Niz: <strong>"${raw.length > 30 ? raw.slice(0,30)+'…' : raw}"</strong> (${raw.length} znakova) &nbsp;|&nbsp; σ=${sigma}<br>`;
+  if (bestConfig) {
+    sumHTML += `🏆 <strong>Optimum:</strong> SB=<span class="be-hl-g">${bestConfig.sb}</span>, LAB=<span class="be-hl-g">${bestConfig.lab}</span> → ušteda <span class="be-hl-g">${bestConfig.saving.toFixed(1)}%</span> (${bestConfig.triples} trojki × ${bestConfig.bpt} b = ${bestConfig.compBits} b vs ${bestConfig.origBits} b)<br>`;
+  }
+  // Find smallest break-even
+  if (breakEvenConfigs.length > 0) {
+    const be = breakEvenConfigs.sort((a,b) => Math.abs(a.saving) - Math.abs(b.saving))[0];
+    sumHTML += `⚖ <strong>Najbliži break-even:</strong> SB=<span class="be-hl-y">${be.sb}</span>, LAB=<span class="be-hl-y">${be.lab}</span> → <span class="be-hl-y">${be.saving.toFixed(1)}%</span> (${be.triples} trojki × ${be.bpt} b = ${be.compBits} b)`;
+  } else {
+    sumHTML += `⚠️ Nema konfiguracije blizu break-even (±5%) u testiranom rasponu.`;
+  }
+  document.getElementById('beSummary').innerHTML = sumHTML;
+
+  // Grid
+  const grid = document.getElementById('beGrid');
+  grid.innerHTML = '';
+
+  // Column labels row
+  const colLabelRow = document.createElement('div');
+  colLabelRow.className = 'be-col-labels';
+  sbVals.forEach(sb => {
+    const lbl = document.createElement('div');
+    lbl.className = 'be-col-label';
+    lbl.textContent = sb;
+    colLabelRow.appendChild(lbl);
+  });
+  grid.appendChild(colLabelRow);
+
+  labVals.forEach(lab => {
+    const row = document.createElement('div');
+    row.className = 'be-row';
+
+    const rowLbl = document.createElement('div');
+    rowLbl.className = 'be-row-label';
+    rowLbl.textContent = lab;
+    row.appendChild(rowLbl);
+
+    sbVals.forEach(sb => {
+      const r = results[sb][lab];
+      const cell = document.createElement('div');
+      cell.className = 'be-cell';
+
+      const isCurr = sb === currSB && lab === currLAB;
+      const isBest = bestConfig && sb === bestConfig.sb && lab === bestConfig.lab;
+      if (isBest)                    cell.classList.add('best');
+      else if (Math.abs(r.saving) < 5) cell.classList.add('zero');
+      else if (r.saving > 0)           cell.classList.add('pos');
+      else                             cell.classList.add('neg');
+      if (isCurr) cell.classList.add('curr');
+
+      cell.innerHTML = `<span>${r.saving > 0 ? '+' : ''}${r.saving.toFixed(0)}%${isBest ? ' ★' : ''}</span><span class="be-pct">${r.triples}t</span>`;
+      cell.title = `SB=${sb}, LAB=${lab}: ${r.saving.toFixed(1)}%, ${r.triples} trojki, ${r.compBits}b vs ${r.origBits}b`;
+      row.appendChild(cell);
+    });
+
+    grid.appendChild(row);
+  });
+}
+
+// ==================== HELP TOGGLE ====================
+let helpOpen = false;
+function toggleHelp() {
+  helpOpen = !helpOpen;
+  const body = document.getElementById('helpBody');
+  const icon = document.getElementById('helpToggleIcon');
+  const hint = document.querySelector('.help-toggle-hint');
+  body.style.display = helpOpen ? 'block' : 'none';
+  icon.classList.toggle('open', helpOpen);
+  hint.textContent = helpOpen ? 'klikni za zatvaranje' : 'klikni za razvijanje';
+  if (helpOpen && window.MathJax) {
+    MathJax.typesetPromise([document.getElementById('helpBody')]).catch(e => console.log(e));
+  }
+}
+
+// ==================== STARTUP ====================
+window.addEventListener('load', () => {
+  // Render formula with default values without running the algorithm
+  state.sb  = Math.max(1, parseInt(document.getElementById('sbSize').value)  || 4);
+  state.lab = Math.max(1, parseInt(document.getElementById('labSize').value) || 4);
+  state.sigma = 256;
+  renderFormula();
+});
+</script>
+</body>
+</html>
